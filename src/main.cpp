@@ -22,6 +22,7 @@
 #include "library.h"
 #include "libraryfilter.h"
 #include "pageimageprovider.h"
+#include "panels.h"
 #include "progressstore.h"
 
 int main(int argc, char *argv[])
@@ -75,6 +76,13 @@ int main(int argc, char *argv[])
         settings.setValue(QStringLiteral("View/twoPageMode"), comic.twoPageMode());
     });
     qmlRegisterSingletonInstance("Gutter", 1, 0, "Comic", &comic);
+
+    Panels panels(&comic);
+    panels.setEnabled(settings.value(QStringLiteral("View/panelMode"), false).toBool());
+    QObject::connect(&panels, &Panels::enabledChanged, &panels, [&panels, &settings] {
+        settings.setValue(QStringLiteral("View/panelMode"), panels.enabled());
+    });
+    qmlRegisterSingletonInstance("Gutter", 1, 0, "Panels", &panels);
 
     engine.addImageProvider(QStringLiteral("covers"), new CoverImageProvider);
     Library library(&progress);

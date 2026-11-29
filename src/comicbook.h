@@ -66,6 +66,16 @@ public:
     void setCurrentPage(int page);
     void setTwoPageMode(bool enabled);
 
+    /// Shows one page at a time whatever twoPageMode says (for panel
+    /// reading), without changing the saved preference.
+    void setSinglePage(bool single);
+
+    /// The open book's pages, for background work such as panel detection.
+    std::shared_ptr<PageSource> pageSource() const;
+
+    /// Path of the open book, or empty.
+    QString filePath() const;
+
     /// Sets the reading direction and remembers it for this book.
     void setRightToLeft(bool rightToLeft);
 
@@ -114,6 +124,7 @@ private:
     int m_currentPage = 0;
     int m_bookId = 0;
     bool m_twoPageMode = false;
+    bool m_singlePage = false;
     bool m_rightToLeft = false;
 
     // Each spread is the list of its pages in reading order; m_spreadOfPage

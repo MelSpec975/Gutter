@@ -155,7 +155,7 @@ void ComicBook::rebuildSpreads()
         m_spreads.append(std::move(pages));
     };
 
-    if (!m_twoPageMode) {
+    if (!m_twoPageMode || m_singlePage) {
         for (int i = 0; i < count; ++i) {
             add({i});
         }
@@ -194,6 +194,29 @@ void ComicBook::setTwoPageMode(bool enabled)
         m_currentPage = m_spreads.at(spreadOf(m_currentPage)).first();
         Q_EMIT currentPageChanged();
     }
+}
+
+void ComicBook::setSinglePage(bool single)
+{
+    if (single == m_singlePage) {
+        return;
+    }
+    m_singlePage = single;
+    if (m_pages && m_twoPageMode) {
+        rebuildSpreads();
+        m_currentPage = m_spreads.at(spreadOf(m_currentPage)).first();
+        Q_EMIT currentPageChanged();
+    }
+}
+
+std::shared_ptr<PageSource> ComicBook::pageSource() const
+{
+    return m_pages;
+}
+
+QString ComicBook::filePath() const
+{
+    return m_source.isLocalFile() ? m_source.toLocalFile() : QString();
 }
 
 void ComicBook::setRightToLeft(bool rightToLeft)
