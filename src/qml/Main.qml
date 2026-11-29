@@ -41,10 +41,19 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // One reader page is made the first time a book opens and reused after
+    // that. Making it here, inside the window, rather than letting the page
+    // stack make it, avoids a Kirigami warning about a page with no parent.
+    property Item readerPage: null
+
     function showReader() {
         if (pageStack.depth < 2) {
-            pageStack.push(readerComponent)
+            if (!readerPage) {
+                readerPage = readerComponent.createObject(root.contentItem, { visible: false })
+            }
+            pageStack.push(readerPage)
         }
+        pageStack.currentIndex = pageStack.depth - 1
     }
 
     function showLibrary() {

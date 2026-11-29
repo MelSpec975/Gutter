@@ -12,6 +12,10 @@ Kirigami.Page {
     signal openRequested()
     signal libraryRequested()
 
+    // The page is kept after it leaves the stack, so isCurrentPage can't be
+    // trusted to switch the shortcuts off.
+    readonly property bool onScreen: applicationWindow().pageStack.currentItem === page
+
     // How the page is sized: "page" fits the whole page in the window,
     // "width" and "height" fit one dimension, "custom" uses zoomFactor.
     property string fitMode: "page"
@@ -204,27 +208,29 @@ Kirigami.Page {
     // Keyboard shortcuts live here rather than on the toolbar actions: an
     // action's shortcut stops working when the toolbar is too narrow and
     // tucks that action into its overflow menu.
-    Shortcut { sequence: StandardKey.Open; onActivated: page.openRequested() }
-    Shortcut { sequence: "D"; onActivated: Comic.twoPageMode = !Comic.twoPageMode }
-    Shortcut { sequence: "M"; enabled: Comic.isOpen; onActivated: Comic.rightToLeft = !Comic.rightToLeft }
-    Shortcut { sequence: "Ctrl+0"; enabled: Comic.isOpen; onActivated: page.fitMode = "page" }
-    Shortcut { sequence: "W"; enabled: Comic.isOpen; onActivated: page.fitMode = "width" }
-    Shortcut { sequence: "H"; enabled: Comic.isOpen; onActivated: page.fitMode = "height" }
-    Shortcut { sequence: "Ctrl+1"; enabled: Comic.isOpen; onActivated: page.setZoom(1) }
-    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: Comic.isOpen; onActivated: page.zoomBy(1.25) }
-    Shortcut { sequence: StandardKey.ZoomOut; enabled: Comic.isOpen; onActivated: page.zoomBy(0.8) }
+    // The reader's shortcuts only work while it's on screen.
+    Shortcut { enabled: page.onScreen; sequence: StandardKey.Open; onActivated: page.openRequested() }
+    Shortcut { enabled: page.onScreen; sequence: "D"; onActivated: Comic.twoPageMode = !Comic.twoPageMode }
+    Shortcut { sequence: "M"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.rightToLeft = !Comic.rightToLeft }
+    Shortcut { sequence: "Ctrl+0"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "page" }
+    Shortcut { sequence: "W"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "width" }
+    Shortcut { sequence: "H"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "height" }
+    Shortcut { sequence: "Ctrl+1"; enabled: page.onScreen && Comic.isOpen; onActivated: page.setZoom(1) }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: page.onScreen && Comic.isOpen; onActivated: page.zoomBy(1.25) }
+    Shortcut { sequence: StandardKey.ZoomOut; enabled: page.onScreen && Comic.isOpen; onActivated: page.zoomBy(0.8) }
 
     // Page-turning keys.
-    Shortcut { sequence: "Right"; enabled: Comic.isOpen; onActivated: page.goRight() }
-    Shortcut { sequence: "Left"; enabled: Comic.isOpen; onActivated: page.goLeft() }
-    Shortcut { sequences: ["PgDown", "Space"]; enabled: Comic.isOpen; onActivated: page.scrollOrNext() }
-    Shortcut { sequences: ["PgUp", "Shift+Space", "Backspace"]; enabled: Comic.isOpen; onActivated: page.scrollOrPrevious() }
-    Shortcut { sequence: "Home"; enabled: Comic.isOpen; onActivated: Comic.firstPage() }
-    Shortcut { sequence: "End"; enabled: Comic.isOpen; onActivated: Comic.lastPage() }
-    Shortcut { sequences: ["F", "F11", StandardKey.FullScreen]; onActivated: applicationWindow().toggleFullScreen() }
+    Shortcut { sequence: "Right"; enabled: page.onScreen && Comic.isOpen; onActivated: page.goRight() }
+    Shortcut { sequence: "Left"; enabled: page.onScreen && Comic.isOpen; onActivated: page.goLeft() }
+    Shortcut { sequences: ["PgDown", "Space"]; enabled: page.onScreen && Comic.isOpen; onActivated: page.scrollOrNext() }
+    Shortcut { sequences: ["PgUp", "Shift+Space", "Backspace"]; enabled: page.onScreen && Comic.isOpen; onActivated: page.scrollOrPrevious() }
+    Shortcut { sequence: "Home"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.firstPage() }
+    Shortcut { sequence: "End"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.lastPage() }
+    Shortcut { enabled: page.onScreen; sequences: ["F", "F11", StandardKey.FullScreen]; onActivated: applicationWindow().toggleFullScreen() }
     // Escape leaves full screen first, then goes back to the library.
     Shortcut {
         sequence: "Escape"
+        enabled: page.onScreen
         onActivated: {
             if (applicationWindow().visibility === Window.FullScreen) {
                 applicationWindow().toggleFullScreen()
@@ -233,7 +239,13 @@ Kirigami.Page {
             }
         }
     }
-    Shortcut { sequences: [StandardKey.Back]; onActivated: page.libraryRequested() }
+    // The toolbar's back button, Alt+Left and the mouse's back button all
+    // close the book and return to the library instead of just sliding the
+    // reader out of view.
+    onBackRequested: (event) => {
+        event.accepted = true
+        page.libraryRequested()
+    }
 
     Rectangle {
         anchors.fill: parent
