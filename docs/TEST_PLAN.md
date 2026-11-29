@@ -1,0 +1,260 @@
+# Gutter manual test plan
+
+This is a hands-on checklist for testing Gutter before a pull request is
+merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader). Part B
+says how to extend the plan as later steps land.
+
+The automated tests (`ctest`) cover archive reading, page sorting and
+navigation logic. This plan covers what they can't: the window, the keyboard,
+the mouse, and real files.
+
+**How to record results.** Work through the sections in order. Tick each
+check that behaves as described. When one doesn't, write down the check
+number, what you saw, and the terminal output, and open an issue (or comment
+on the PR). Run Gutter from a terminal so you can see any warnings it prints.
+
+---
+
+## Part A: Step 1, basic reader
+
+### A0. Setup (about 10 minutes)
+
+**0.1 Install the build dependencies.** Use the command for your distro in
+the [README](../README.md#building). Also install these, which the plan needs:
+
+| Distro | Extra packages |
+| --- | --- |
+| Ubuntu / KDE neon | `imagemagick zip p7zip-full qt6-image-formats-plugins kimageformat6-plugins` |
+| Fedora | `ImageMagick zip p7zip p7zip-plugins qt6-qtimageformats kf6-kimageformats` |
+| Arch | `imagemagick zip 7zip qt6-imageformats kimageformats` |
+
+The image-format plugins are what let Qt decode WebP, AVIF and JPEG XL. If you
+can, also install `rar` (non-free; on Arch it's in the AUR) so the script can
+build a real RAR file. Without it, use a CBR file you already own for check 2.4.
+
+**0.2 Get the PR branch and build it.**
+
+```sh
+git clone https://github.com/MelSpec975/Gutter.git
+cd Gutter
+git switch step-1-basic-reader        # or: git fetch origin pull/1/head:pr1 && git switch pr1
+cmake -B build -G Ninja -DBUILD_TESTING=ON
+cmake --build build
+```
+
+- [ ] **0.2a** The build finishes with no errors.
+
+**0.3 Run the automated tests.**
+
+```sh
+ctest --test-dir build --output-on-failure
+```
+
+- [ ] **0.3a** Every test passes.
+
+**0.4 Make the sample comics.**
+
+```sh
+tests/manual/make-samples.sh ~/gutter-samples          # add --big for section A8
+```
+
+- [ ] **0.4a** The script lists the samples it built, ending in `Done.` (lines
+  saying SKIPPED are fine; they just mean a tool is missing.)
+
+Below, `gutter` means `./build/bin/gutter` and `S` means `~/gutter-samples`.
+
+### A1. Starting and opening
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 1.1 | Run `gutter` with no file. | A window titled "Gutter" with a "No comic open" message and an **Open Comic…** button. No errors in the terminal. |
+| 1.2 | Click **Open Comic…** and pick `S/01-basic.cbz`. | Page **1** appears. The footer reads `1 / 12`. The window title is `01-basic — Gutter`. |
+| 1.3 | Close Gutter. Run `gutter S/01-basic.cbz`. | Opens straight to page 1. |
+| 1.4 | Run it from inside the folder: `cd S && /path/to/gutter 01-basic.cbz`. | A relative path works too. |
+| 1.5 | Press **Ctrl+O**. | The open dialog appears. Its filter shows comic book types; switching to "All files" shows everything. |
+| 1.6 | With a comic open, open `S/02-second-book.cbz`. | Blue page **B1** replaces the old book. Footer `1 / 5`, title updates. Paging shows only B pages (none from book 1). |
+| 1.7 | Drag `S/01-basic.cbz` from Dolphin onto the window. | It opens at page 1. |
+| 1.8 | Drag `S/19-not-a-comic.txt` onto the window. | The drop is refused (no-entry cursor). Nothing changes. |
+| 1.9 | Run `gutter --version` and `gutter --help`. | Prints `gutter 0.1.0` and a usage line mentioning `[file]`. |
+
+### A2. Archive formats
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 2.1 | Open `01-basic.cbz`. | 12 pages. |
+| 2.2 | Open `12-zip-named-as.cbr` (ZIP data with a CBR name). | Opens with 5 blue pages. Gutter goes by content, not extension. |
+| 2.3 | Open `13-real-rar.cbr` if it was built. | 6 purple pages R1 to R6. |
+| 2.4 | Open a real CBR you own (RAR4 or RAR5). | Opens, pages in the right order. Note which RAR version if it fails. |
+| 2.5 | Open `14-sample.cb7` if it was built. | 4 pages. |
+| 2.6 | Open `15-sample.cbt`. | 4 pages. |
+| 2.7 | Open `16 Ünïcödé 漫画 & spaces.cbz`, both from the dialog and from the command line (quote the name). | Opens with 2 pages. The title shows the name correctly, with no `?` or boxes. |
+
+### A3. Page order and contents
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 3.1 | Open `01-basic.cbz` and step through every page. | Exactly 1, 2, 3 … 12. (The zip stores them shuffled, and a plain sort would put 10 after 1.) |
+| 3.2 | Open `06-zero-padding.cbz` and step through. | 1, 2, 3, 10, 11, 100. |
+| 3.3 | Open `04-junk-files.cbz`. | Footer `1 / 3`, pages 1, 2, 3. No page for ComicInfo.xml, Thumbs.db, readme.txt, `.hidden.jpg` or anything under `__MACOSX` (that folder holds a `99.jpg` that must not appear). |
+| 3.4 | Open `03-image-formats.cbz` and step through. | Every page shows its format name (JPG, PNG, GIF, BMP, WEBP, JPEG caps, plus AVIF/JXL if your ImageMagick could make them). A blank page means the Qt image plugin for that format is missing (see 0.1). |
+| 3.5 | Open `18-single-page.cbz`. | One page. Previous and Next are both greyed out. Slider can't move. |
+
+### A4. Page turning
+
+Open `01-basic.cbz` for this section.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 4.1 | Press **Right** five times, then **Left** twice. | Page 4. Footer follows each step. |
+| 4.2 | Click the toolbar **Next** and **Previous** arrows. | One page each way. |
+| 4.3 | Press **End**, then **Home**. | Page 12, then page 1. |
+| 4.4 | On page 1, press **Left** and click **Previous**. | Nothing happens; Previous is greyed out. |
+| 4.5 | On page 12, press **Right**. | Nothing happens; Next is greyed out. |
+| 4.6 | Click the right third of the page, then the left third. | Next page, then previous page. |
+| 4.7 | Click the middle third. | Nothing happens. |
+| 4.8 | Drag the footer slider to the far right, then to the middle. | Page jumps to 12, then to about 6. Footer number matches the page shown. |
+| 4.9 | Hold **Right** down from page 1. | Pages race forward and stop cleanly on 12. Gutter doesn't freeze. |
+| 4.10 | Turn pages quickly with Right. | Each page appears straight away (the next one is pre-loaded). A spinner, if any, shows only briefly. |
+
+### A5. Zoom, fit and scrolling
+
+Open `05-page-shapes.cbz` for this section. Watch the zoom percentage in the
+footer.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 5.1 | On page 1 ("Normal"), resize the window. | In the default **Fit Page** mode the whole page always fits and stays centred. |
+| 5.2 | Press **W** (Fit Width). | Page fills the width; scroll bar appears if it's taller than the window. |
+| 5.3 | Press **H** (Fit Height). | Page fills the height. |
+| 5.4 | Press **Ctrl+1** (Actual Size). | Footer shows `100%`. |
+| 5.5 | Press **Ctrl+0**. | Back to Fit Page. |
+| 5.6 | Open the **Fit** toolbar menu. | It lists the four modes, with a tick on the current one. |
+| 5.7 | Press **Ctrl++** several times, then **Ctrl+-**. | Zoom goes up 25% at a time, then down. It stops at 800% (Zoom In greys out) and at 10% (Zoom Out greys out). |
+| 5.8 | Hold **Ctrl** and scroll the mouse wheel. | Zooms in and out. Scrolling without Ctrl scrolls the page instead. |
+| 5.9 | Zoom in until the page is larger than the window, then drag it with the mouse and use the scroll bars. | You can pan in both directions. |
+| 5.10 | Go to page 2 ("Tall", 800×6000) in Fit Width. Press **Space** repeatedly. | It scrolls down the tall page about a screen at a time, and only turns to page 3 once you reach the bottom. |
+| 5.11 | On page 3 press **Shift+Space** (also try **Page Up** and **Backspace**). | Back to page 2, and further presses scroll up through it before going to page 1. |
+| 5.12 | Turn to any new page while scrolled down. | The new page starts at its top. |
+| 5.13 | Look at page 3 ("Double spread") in Fit Page and Fit Height. | Fits sideways; in Fit Height a horizontal scroll bar appears. |
+| 5.14 | Look at page 4 ("Tiny") in Fit Page, then Actual Size. | Fit Page blows it up to fill the window (blurry is fine). Actual Size shows it small and centred. |
+| 5.15 | Look at page 5 ("Huge", 6000×9000). | Loads within a couple of seconds and is sharp when zoomed in. No crash. |
+| 5.16 | Set Fit Width, then turn the page. | The fit mode stays the same on the next page. |
+
+### A6. Full screen
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 6.1 | Press **F**. | Window goes full screen, page re-fits. |
+| 6.2 | Press **Esc**. | Back to a normal window. |
+| 6.3 | Press **F11** twice. | Full screen on, then off. |
+| 6.4 | Use the toolbar overflow menu (⋮) → **Full Screen**, and also **Ctrl+Shift+F**. | Both toggle full screen. |
+| 6.5 | In full screen, turn pages with keys, clicks and the slider. | Everything works the same. |
+| 6.6 | Press **Esc** when *not* in full screen. | Nothing happens. |
+
+### A7. Bad and unusual files
+
+None of these should crash or freeze Gutter. After each one, open
+`01-basic.cbz` to check Gutter still works.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 7.1 | Open `07-no-images.cbz`. | A red error bar: "Could not open 07-no-images.cbz: The archive contains no images." |
+| 7.2 | Open `08-garbage.cbz`. | A red error bar saying it couldn't be opened. |
+| 7.3 | Open `11-empty-file.cbz`. | A red error bar. |
+| 7.4 | Open `20-no-permission.cbz`. | A red error bar (permission denied or similar). |
+| 7.5 | Run `gutter /no/such/file.cbz`. | Window opens with "The file … does not exist." |
+| 7.6 | With `01-basic.cbz` open on page 5, try to open `08-garbage.cbz`. | Error bar appears, but book 1 stays open on page 5 and still works. |
+| 7.7 | Close the error bar with its ✕, then open a good comic after a failed one. | The bar goes away, and opening a good comic also clears it. |
+| 7.8 | Open `09-truncated.cbz` (half a download). | Either an error, or it opens with the pages that survived. Note which. No crash. |
+| 7.9 | Open `10-broken-page.cbz` and go to page 3. | Page 3 is blank (or shows an error); pages 1, 2, 4 and 5 still work and you can move past 3. No crash. |
+| 7.10 | Open `17-password.cbz`. | No crash. Write down what you see: an error, or blank pages. (Password support isn't planned for step 1.) |
+| 7.11 | Rename or delete the open comic in Dolphin, then turn pages. | Pages already shown may still appear; others go blank. No crash. Opening another comic works. |
+
+### A8. Performance and memory
+
+Build the big sample first: `tests/manual/make-samples.sh ~/gutter-samples --big`.
+Keep System Monitor (or `top -p $(pgrep gutter)`) open.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 8.1 | Open `21-big.cbz` (300 pages, a few hundred MB). | Page 1 appears within a few seconds. Note the time. |
+| 8.2 | Press **End**, then **Home**. | Each takes no more than a second or two. |
+| 8.3 | Turn 30 pages in a row with **Right**. | Pages keep up; no long stalls. |
+| 8.4 | Watch memory while paging through 50+ pages. | Memory levels off; it doesn't climb steadily with every page. Note the peak. |
+| 8.5 | Open a different comic, then go back to `21-big.cbz` five times. | Memory doesn't grow each time. |
+
+### A9. Desktop integration and looks
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| 9.1 | In Plasma, switch between Breeze Light and Breeze Dark (System Settings → Colours). | Gutter follows the theme; no unreadable text. |
+| 9.2 | Make the window as small as it goes. | Toolbar actions fold into the overflow menu; nothing overlaps or is cut off. |
+| 9.3 | Hover over the toolbar buttons. | Each has a tooltip (Previous Page, Next Page, Zoom In, Zoom Out). |
+| 9.4 | Run with `QT_SCALE_FACTOR=2 gutter S/01-basic.cbz` (or on a HiDPI screen). | UI is scaled; pages are sharp. |
+| 9.5 | Run once on Wayland and once on X11 (pick "Plasma (X11)" at login) if you can. | Works on both, including full screen. |
+| 9.6 | Optional: `cmake --install build --prefix ~/.local`, then search for Gutter in the app launcher. | It appears and starts. (The icon may be a generic one for now.) |
+
+### A10. Sign-off
+
+- [ ] All of A0 to A9 done, with any failures written up.
+- [ ] Tested on: distro and version, Plasma version, Qt version (`qtpaths6 --qt-version`), Wayland or X11.
+
+---
+
+## Part B: Extending the plan for later steps
+
+Add a new section to Part A's pattern for each roadmap step: a short setup,
+then numbered checks with an expected result each. Add any new sample files to
+`tests/manual/make-samples.sh` so everyone tests with the same files. Re-run
+A3, A4, A7 and A8 on every step, since later work touches the same code.
+
+### Step 2: more formats and reading modes
+
+- **PDF:** a text-only PDF, a scanned image PDF, a mixed-size PDF, a large
+  (500+ page) PDF, a password-protected PDF, a damaged PDF. Check sharpness
+  when zoomed, since PDFs should re-render at the zoom level instead of
+  stretching.
+- **EPUB:** a fixed-layout comic EPUB, a reflowable text EPUB (decide and test
+  what Gutter does with it), an EPUB with a missing image, and a DRM-protected
+  EPUB (must fail with a clear message).
+- **Two-page spreads:** odd and even page counts, the cover shown alone, a page
+  that is already a double spread (should be shown alone), turning pages two
+  at a time, and the page counter showing "4–5 / 24".
+- **Manga right-to-left:** arrow keys and click zones swap, the slider runs
+  right to left, and spreads put the earlier page on the right. Check that
+  the setting is remembered per book.
+- **Reading progress:** close on page 17 and reopen (lands on 17); progress
+  survives a restart; a book that was edited or replaced since doesn't jump to
+  a page that no longer exists; two books keep separate progress.
+
+### Step 3: library
+
+- Add a folder with nested sub-folders; add a folder of 1,000+ comics and time
+  the first scan and a re-scan.
+- Add, delete, rename and move files while Gutter is running and while it is
+  closed; the library should catch up.
+- ComicInfo.xml: series, issue number, title, writer; missing or malformed
+  XML; issue numbers like `1`, `1.5`, `10`, `Annual 1` sorting correctly.
+- Cover grid: covers load lazily while scrolling, odd-shaped covers, a
+  network or removable drive that goes away.
+- Read/unread: marking by hand, marking automatically at the last page, and
+  surviving a restart.
+
+### Step 4: frame-by-frame panel reading
+
+Collect a reference set of 20 to 30 real pages covering classic grids,
+borderless art, panels that overlap, splash pages, wide spreads, manga, and
+webtoon strips. For each page, write down the expected panels and their reading
+order.
+
+- **Detection:** for each reference page, count panels found against expected
+  and note any wrong order (left-to-right vs right-to-left books).
+- **Navigation:** next and previous panel, crossing to the next page at the
+  last panel, the zoom animation is smooth, and a key to show the whole page.
+- **Manual correction:** add, delete, resize and re-order panels; undo; the fix
+  survives a restart.
+- **Cache:** the second open of a book is instant; the cache is cleared or
+  redone when the file changes; deleting the cache folder doesn't break
+  anything.
+- **Performance:** detection on a 200-page book doesn't block reading, and
+  memory stays level.
