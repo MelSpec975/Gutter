@@ -214,6 +214,8 @@ echo 'just text' > "$OUT/19-not-a-comic.txt"
 made 19-not-a-comic.txt "drop must be refused"
 
 # 20 Unreadable file.
+# A previous run left this file unwritable; remove it first so re-runs work.
+rm -f "$OUT/20-no-permission.cbz"
 cp "$OUT/18-single-page.cbz" "$OUT/20-no-permission.cbz"
 chmod 000 "$OUT/20-no-permission.cbz"
 made 20-no-permission.cbz "chmod 000, must show an error"
