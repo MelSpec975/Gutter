@@ -26,7 +26,10 @@ Kirigami.ApplicationWindow {
         id: fileDialog
         title: i18nc("@title:window", "Open Comic")
         nameFilters: [
-            i18n("Comic books (*.cbz *.cbr *.cb7 *.cbt *.zip *.rar *.7z *.tar)"),
+            i18n("Comics and books (*.cbz *.cbr *.cb7 *.cbt *.zip *.rar *.7z *.tar *.pdf *.epub)"),
+            i18n("Comic archives (*.cbz *.cbr *.cb7 *.cbt *.zip *.rar *.7z *.tar)"),
+            i18n("PDF documents (*.pdf)"),
+            i18n("EPUB books (*.epub)"),
             i18n("All files (*)"),
         ]
         onAccepted: Comic.open(selectedFile)

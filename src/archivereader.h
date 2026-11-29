@@ -2,6 +2,8 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 
@@ -38,5 +40,19 @@ QStringList listPages(const QString &path, QString *error = nullptr);
  * @p path. Returns an empty array if it cannot be found or read.
  */
 QByteArray readEntry(const QString &path, const QString &entryName);
+
+/**
+ * Lists every regular file in the archive, in archive order, without any
+ * filtering or sorting. Used for formats with their own structure (EPUB).
+ */
+QStringList listEntries(const QString &path, QString *error = nullptr);
+
+/**
+ * Reads several entries in a single pass over the archive. When
+ * @p maxBytesEach is positive, at most that many bytes of each entry are
+ * read, which is enough to find an image's dimensions without decoding it.
+ * Entries that are missing are absent from the result.
+ */
+QHash<QString, QByteArray> readEntries(const QString &path, const QSet<QString> &names, qint64 maxBytesEach = -1);
 
 }

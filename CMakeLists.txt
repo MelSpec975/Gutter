@@ -18,9 +18,13 @@ include(FeatureSummary)
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Widgets Test)
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Kirigami I18n CoreAddons)
 find_package(LibArchive 3.2 REQUIRED)
+find_package(Poppler 22.02 REQUIRED COMPONENTS Qt6)
 
 set_package_properties(LibArchive PROPERTIES
     DESCRIPTION "Reads CBZ (zip), CBR (rar), CB7 and CBT archives"
+    TYPE REQUIRED)
+set_package_properties(Poppler PROPERTIES
+    DESCRIPTION "Renders PDF comics"
     TYPE REQUIRED)
 
 add_subdirectory(src)

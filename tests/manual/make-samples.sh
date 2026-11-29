@@ -8,7 +8,7 @@
 # Output goes to ./gutter-samples by default. --big also builds a large
 # (several hundred MB) archive for the performance checks.
 #
-# Needs ImageMagick (magick or convert), zip and tar. 7z and rar are
+# Needs ImageMagick (magick or convert, with PDF write support), zip and tar. 7z and rar are
 # optional: without them the CB7 and real-RAR samples are skipped.
 
 set -euo pipefail
@@ -217,6 +217,102 @@ made 19-not-a-comic.txt "drop must be refused"
 cp "$OUT/18-single-page.cbz" "$OUT/20-no-permission.cbz"
 chmod 000 "$OUT/20-no-permission.cbz"
 made 20-no-permission.cbz "chmod 000, must show an error"
+
+# ---- Step 2: more formats and reading modes ----
+
+# 22 Spreads: cover, pairs, a double-page spread in the middle, odd page out.
+d=$(fresh spreads)
+for i in 1 2 3 4; do page "$d/$i.png" "$i"; done
+page "$d/5.png" "5 (double)" '#f7d8d8' 1600x1200
+for i in 6 7 8; do page "$d/$i.png" "$i"; done
+zipdir "$d" "$OUT/22-spreads.cbz"
+made 22-spreads.cbz "two-page: 1 | 2-3 | 4 | 5 alone | 6-7 | 8"
+
+# 23 Manga: ComicInfo.xml says right to left, so it should open that way.
+d=$(fresh manga)
+for i in $(seq 1 7); do page "$d/$i.png" "M$i" '#f7e4f0'; done
+echo '<?xml version="1.0"?><ComicInfo><Series>Manga test</Series><Manga>YesAndRightToLeft</Manga></ComicInfo>' > "$d/ComicInfo.xml"
+zipdir "$d" "$OUT/23-manga-rtl.cbz"
+made 23-manga-rtl.cbz "opens right to left; M1 on the right in spreads"
+
+# 24 PDF made from page images, with one landscape page.
+d=$(fresh pdf)
+for i in 1 2 3; do page "$d/$i.png" "PDF $i" '#e0ecf7'; done
+page "$d/4.png" "PDF 4 wide" '#e0ecf7' 1600x1000
+page "$d/5.png" "PDF 5" '#e0ecf7'
+if "${IM[@]}" "$d"/[1-5].png "$OUT/24-sample.pdf" 2>/dev/null; then
+    made 24-sample.pdf "5 pages, page 4 landscape"
+else
+    made 24-sample.pdf "SKIPPED (ImageMagick's policy.xml blocks writing PDF)"
+fi
+
+# epub <folder> <output> [rtl]: zip a folder as an EPUB (mimetype first, stored).
+epub() {
+    local dir="$1" out="$2"
+    rm -f "$out"
+    (cd "$dir" && zip -q -X -0 "$out" mimetype && zip -q -X -r "$out" META-INF OEBPS)
+}
+
+# epubskeleton <folder> <spine attribute> <manifest items> <spine items>
+epubskeleton() {
+    local d="$1"
+    mkdir -p "$d/META-INF" "$d/OEBPS/images" "$d/OEBPS/text"
+    printf 'application/epub+zip' > "$d/mimetype"
+    cat > "$d/META-INF/container.xml" <<'XML'
+<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>
+XML
+    cat > "$d/OEBPS/content.opf" <<XML
+<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sample</dc:title></metadata>
+  <manifest>$3</manifest>
+  <spine $2>$4</spine>
+</package>
+XML
+}
+
+# 25 Comic EPUB: one image per page, in spine order (not file-name order).
+d=$(fresh epub)
+mkdir -p "$d/OEBPS/images"
+manifest=""; spine=""
+for i in 1 2 3 4; do
+    n=$((5 - i)) # file names run backwards, so name order would be wrong
+    page "$d/OEBPS/images/p$n.png" "EPUB $i" '#e4f7d8'
+    manifest+="<item id=\"i$i\" href=\"images/p$n.png\" media-type=\"image/png\"/><item id=\"t$i\" href=\"text/$i.xhtml\" media-type=\"application/xhtml+xml\"/>"
+    spine+="<itemref idref=\"t$i\"/>"
+done
+epubskeleton "$d" "" "$manifest" "$spine"
+for i in 1 2 3 4; do
+    n=$((5 - i))
+    printf '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p%s.png" alt=""/></body></html>' "$n" > "$d/OEBPS/text/$i.xhtml"
+done
+epub "$d" "$OUT/25-comic.epub"
+made 25-comic.epub "4 pages EPUB 1..4"
+
+# 26 Text EPUB (a novel): must be refused with a clear message.
+d=$(fresh novel)
+epubskeleton "$d" "" '<item id="c1" href="text/c1.xhtml" media-type="application/xhtml+xml"/>' '<itemref idref="c1"/>'
+printf '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>It was a dark and stormy night.</p></body></html>' > "$d/OEBPS/text/c1.xhtml"
+epub "$d" "$OUT/26-novel.epub"
+made 26-novel.epub "error: a text book, not a comic"
+
+# 27 DRM EPUB: an encrypted page image; must be refused.
+d=$(fresh drm)
+cp -r "$WORK/epub/." "$d/"
+cat > "$d/META-INF/encryption.xml" <<'XML'
+<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#">
+  <enc:EncryptedData><enc:CipherData><enc:CipherReference URI="OEBPS/images/p1.png"/></enc:CipherData></enc:EncryptedData>
+</encryption>
+XML
+epub "$d" "$OUT/27-drm.epub"
+made 27-drm.epub "error: protected by DRM"
+
+# 28 Damaged PDF.
+printf '%%PDF-1.7\nthis is not really a pdf\n' > "$OUT/28-damaged.pdf"
+made 28-damaged.pdf "error: damaged PDF"
 
 # 21 Big book (optional).
 if [ "$BIG" -eq 1 ]; then

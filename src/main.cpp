@@ -6,6 +6,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QSettings>
 #include <QUrl>
 
 #include <KAboutData>
@@ -14,6 +15,7 @@
 
 #include "comicbook.h"
 #include "pageimageprovider.h"
+#include "progressstore.h"
 
 int main(int argc, char *argv[])
 {
@@ -52,7 +54,15 @@ int main(int argc, char *argv[])
     auto *provider = new PageImageProvider;
     engine.addImageProvider(QStringLiteral("pages"), provider);
 
-    ComicBook comic(provider);
+    ProgressStore progress;
+    ComicBook comic(provider, &progress);
+
+    // Viewing preferences that apply to every book.
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("gutter"), QStringLiteral("gutter"));
+    comic.setTwoPageMode(settings.value(QStringLiteral("View/twoPageMode"), false).toBool());
+    QObject::connect(&comic, &ComicBook::twoPageModeChanged, &comic, [&comic, &settings] {
+        settings.setValue(QStringLiteral("View/twoPageMode"), comic.twoPageMode());
+    });
     qmlRegisterSingletonInstance("Gutter", 1, 0, "Comic", &comic);
 
     if (!parser.positionalArguments().isEmpty()) {

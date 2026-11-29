@@ -1,8 +1,9 @@
 # Gutter manual test plan
 
 This is a hands-on checklist for testing Gutter before a pull request is
-merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader). Part B
-says how to extend the plan as later steps land.
+merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader) and Part C
+covers step 2 (PDF, EPUB, spreads, manga mode and progress). Part B says how
+to extend the plan as later steps land.
 
 The automated tests (`ctest`) cover archive reading, page sorting and
 navigation logic. This plan covers what they can't: the window, the keyboard,
@@ -205,6 +206,71 @@ Keep System Monitor (or `top -p $(pgrep gutter)`) open.
 
 ---
 
+## Part C: Step 2, formats and reading modes
+
+Re-run A3, A4, A7 and A8 first, since step 2 reworked how pages load and how
+they are laid out. Rebuild the samples so you have files 22 to 28. Start each
+section with two-page mode off unless it says otherwise (toolbar **Two Pages**
+button, or **D**). Gutter remembers your page in every book, so a book may
+reopen where you left it; press **Home** first if a check starts on page 1.
+
+### C1. PDF
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| C1.1 | Open `24-sample.pdf`. | Footer `1 / 5`, page reads "PDF 1". |
+| C1.2 | Step through to page 4. | Page 4 is landscape and fits the window. |
+| C1.3 | On page 1, zoom in to about 300% (Ctrl++), wait a moment. | The view stays centred on what you were looking at. Edges of the text are sharp, not blurry or blocky, once you stop zooming. |
+| C1.4 | Open a real text PDF you have (a manual or paper) and zoom to 200%. | Text is crisp at every zoom level. |
+| C1.5 | Open a PDF with 500+ pages if you have one. | Opens in a few seconds; dragging the slider to the end shows the last page. |
+| C1.6 | Open `28-damaged.pdf`. | Red message saying the PDF is damaged. The previous book stays open. |
+| C1.7 | Open a password-protected PDF if you have one. | Red message saying password-protected PDFs aren't supported yet. |
+
+### C2. EPUB
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| C2.1 | Open `25-comic.epub` and step through. | `1 / 4`, pages EPUB 1, 2, 3, 4 in that order (the image files are named backwards, so this proves the book's own order is used). |
+| C2.2 | Open `26-novel.epub`. | Red message: a text book rather than a comic, suggesting a book reader. |
+| C2.3 | Open `27-drm.epub`. | Red message: protected by DRM. |
+| C2.4 | Open a real comic or manga EPUB you own (DRM-free). | Pages appear in order; a manga EPUB opens right to left. |
+
+### C3. Two-page spreads
+
+Open `22-spreads.cbz` and turn on **Two Pages** (D).
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| C3.1 | Look at the first screen. | Page 1 (the cover) alone. Footer `1 / 8`. |
+| C3.2 | Press **Right** repeatedly. | 2–3 side by side, then 4 alone, then "5 (double)" alone, then 6–7, then 8 alone. Footer shows `2–3 / 8` and so on. |
+| C3.3 | Press **Left** back to the start. | The same screens in reverse. |
+| C3.4 | Drag the slider to page 3. | Shows 2–3 (a page always appears with its partner). |
+| C3.5 | While on 6–7, turn Two Pages off. | Shows page 6 alone. Turn it back on: 6–7. |
+| C3.6 | Quit and restart Gutter with any book. | Two Pages is still on. |
+| C3.7 | Zoom and fit (W, H, Ctrl+0) with a spread showing. | Both pages zoom together as one picture. |
+
+### C4. Manga right to left
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| C4.1 | Open `23-manga-rtl.cbz`. | Opens right to left without you doing anything (its ComicInfo.xml says so). The **Right to Left** button is on and the slider handle starts at the right. |
+| C4.2 | With Two Pages on, press **Left**. | Moves forward: M2 on the right, M3 on the left. |
+| C4.3 | Press **Right**, then click the left third of the page. | Back to M1, then forward again. |
+| C4.4 | Turn Right to Left off (M), then reopen the book. | It stays off for this book. Other books are unaffected. |
+| C4.5 | Turn Right to Left on for `01-basic.cbz`, open another book, then reopen `01-basic.cbz`. | It's still right to left. |
+
+### C5. Reading progress
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| C5.1 | Open `01-basic.cbz`, go to page 7, open `02-second-book.cbz`, go to B3. | — |
+| C5.2 | Reopen `01-basic.cbz`. | Page 7. |
+| C5.3 | Quit Gutter, start it with `02-second-book.cbz`. | B3. |
+| C5.4 | Go to page 12 of `01-basic.cbz`, quit, replace the file with `18-single-page.cbz` (same name), reopen. | Opens on its only page, with no error. |
+| C5.5 | Look at `~/.local/share/gutter/progress.ini`. | One section per book, with its path and page. |
+
+---
+
 ## Part B: Extending the plan for later steps
 
 Add a new section to Part A's pattern for each roadmap step: a short setup,
@@ -213,6 +279,9 @@ then numbered checks with an expected result each. Add any new sample files to
 A3, A4, A7 and A8 on every step, since later work touches the same code.
 
 ### Step 2: more formats and reading modes
+
+Now covered by Part C. The original notes are kept here for anything Part C
+doesn't cover yet.
 
 - **PDF:** a text-only PDF, a scanned image PDF, a mixed-size PDF, a large
   (500+ page) PDF, a password-protected PDF, a damaged PDF. Check sharpness

@@ -197,4 +197,60 @@ QByteArray readEntry(const QString &path, const QString &wanted)
     return {};
 }
 
+QStringList listEntries(const QString &path, QString *error)
+{
+    ArchivePtr a = openArchive(path, error);
+    if (!a) {
+        return {};
+    }
+    QStringList names;
+    archive_entry *entry = nullptr;
+    int status = ARCHIVE_OK;
+    while ((status = archive_read_next_header(a.get(), &entry)) == ARCHIVE_OK) {
+        if (archive_entry_filetype(entry) == AE_IFREG) {
+            names.append(entryName(entry));
+        }
+        archive_read_data_skip(a.get());
+    }
+    if (status != ARCHIVE_EOF && names.isEmpty() && error) {
+        *error = QString::fromUtf8(archive_error_string(a.get()));
+    }
+    return names;
+}
+
+QHash<QString, QByteArray> readEntries(const QString &path, const QSet<QString> &names, qint64 maxBytesEach)
+{
+    QHash<QString, QByteArray> result;
+    if (names.isEmpty()) {
+        return result;
+    }
+    ArchivePtr a = openArchive(path, nullptr);
+    if (!a) {
+        return result;
+    }
+
+    archive_entry *entry = nullptr;
+    while (result.size() < names.size() && archive_read_next_header(a.get(), &entry) == ARCHIVE_OK) {
+        const QString name = entryName(entry);
+        if (!names.contains(name) || result.contains(name)) {
+            archive_read_data_skip(a.get());
+            continue;
+        }
+        QByteArray data;
+        char buffer[64 * 1024];
+        la_ssize_t read = 0;
+        while ((read = archive_read_data(a.get(), buffer, sizeof(buffer))) > 0) {
+            data.append(buffer, read);
+            if (maxBytesEach > 0 && data.size() >= maxBytesEach) {
+                break;
+            }
+        }
+        if (read < 0) {
+            continue;
+        }
+        result.insert(name, data);
+    }
+    return result;
+}
+
 } // namespace ArchiveReader

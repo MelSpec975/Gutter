@@ -23,7 +23,7 @@ jobs:
             cmake g++ ninja-build extra-cmake-modules \
             qt6-base-dev qt6-declarative-dev \
             libkirigami-dev libkf6i18n-dev libkf6coreaddons-dev \
-            libarchive-dev
+            libarchive-dev libpoppler-qt6-dev
 
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON
