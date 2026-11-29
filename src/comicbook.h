@@ -103,6 +103,7 @@ private:
     void rebuildSpreads();
     int spreadOf(int page) const;
     void moveToSpread(int spread);
+    void saveProgress();
 
     PageImageProvider *m_provider = nullptr;
     ProgressStore *m_progress = nullptr;

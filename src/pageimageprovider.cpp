@@ -28,8 +28,19 @@ QImage PageImageProvider::requestImage(const QString &id, QSize *size, const QSi
     std::shared_ptr<PageSource> source;
     {
         QMutexLocker lock(&m_mutex);
-        if (!okBook || !okIndex || bookId != m_bookId || !m_source) {
+        if (!okBook || !okIndex || !m_source) {
             return {};
+        }
+        if (bookId != m_bookId) {
+            // A request for the book that was open before, made just as
+            // another one opened. The page is about to ask again with the
+            // new book's address, so a blank stand-in avoids a warning.
+            QImage blank(1, 1, QImage::Format_ARGB32_Premultiplied);
+            blank.fill(Qt::transparent);
+            if (size) {
+                *size = blank.size();
+            }
+            return blank;
         }
         // Holding our own reference keeps the source alive even if another
         // book is opened while this page is still rendering.

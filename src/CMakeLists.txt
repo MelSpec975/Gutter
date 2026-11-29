@@ -6,12 +6,20 @@ add_library(gutter_core STATIC
     archivereader.h
     archivesource.cpp
     archivesource.h
+    bookinfo.cpp
+    bookinfo.h
     comicbook.cpp
     comicbook.h
+    coverimageprovider.cpp
+    coverimageprovider.h
     epubsource.cpp
     epubsource.h
     imagedecoder.cpp
     imagedecoder.h
+    library.cpp
+    library.h
+    libraryfilter.cpp
+    libraryfilter.h
     pageimageprovider.cpp
     pageimageprovider.h
     pagesource.cpp
@@ -26,6 +34,7 @@ target_link_libraries(gutter_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Quick
+    Qt6::Concurrent
     LibArchive::LibArchive
     Poppler::Qt6
 )
@@ -37,6 +46,9 @@ qt_add_resources(gutter "qml"
     FILES
         qml/Main.qml
         qml/ReaderPage.qml
+        qml/LibraryPage.qml
+        qml/BookCard.qml
+        qml/FoldersDialog.qml
 )
 
 target_link_libraries(gutter PRIVATE
@@ -47,5 +59,12 @@ target_link_libraries(gutter PRIVATE
     KF6::I18n
     KF6::CoreAddons
 )
+
+# KDE Frameworks 6.8 moved QML translation support into KF6::I18nQml and
+# deprecated KLocalizedContext. Use the new API where it exists.
+if(TARGET KF6::I18nQml)
+    target_link_libraries(gutter PRIVATE KF6::I18nQml)
+    target_compile_definitions(gutter PRIVATE GUTTER_HAVE_I18NQML)
+endif()
 
 install(TARGETS gutter ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

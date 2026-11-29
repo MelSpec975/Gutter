@@ -125,9 +125,12 @@ private Q_SLOTS:
         QCOMPARE(scaled.size(), QSize(40, 30));
         QCOMPARE(size, QSize(80, 60)); // reports the original size
 
-        // Reopening bumps the book id, so stale URLs stop resolving.
+        // Reopening bumps the book id, so stale URLs get a blank stand-in
+        // instead of a page.
         QVERIFY(book.open(QUrl::fromLocalFile(m_cbz)));
-        QVERIFY(provider.requestImage(id, &size, QSize()).isNull());
+        const QImage stale = provider.requestImage(id, &size, QSize());
+        QCOMPARE(stale.size(), QSize(1, 1));
+        QCOMPARE(stale.pixelColor(0, 0).alpha(), 0);
         QVERIFY(provider.requestImage(QStringLiteral("garbage"), &size, QSize()).isNull());
     }
 

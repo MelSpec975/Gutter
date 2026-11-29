@@ -2,8 +2,8 @@
 
 This is a hands-on checklist for testing Gutter before a pull request is
 merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader) and Part C
-covers step 2 (PDF, EPUB, spreads, manga mode and progress). Part B says how
-to extend the plan as later steps land.
+covers step 2 (PDF, EPUB, spreads, manga mode and progress). Part D covers
+step 3 (the library). Part B says how to extend the plan as later steps land.
 
 The automated tests (`ctest`) cover archive reading, page sorting and
 navigation logic. This plan covers what they can't: the window, the keyboard,
@@ -268,6 +268,91 @@ Open `22-spreads.cbz` and turn on **Two Pages** (D).
 | C5.3 | Quit Gutter, start it with `02-second-book.cbz`. | B3. |
 | C5.4 | Go to page 12 of `01-basic.cbz`, quit, replace the file with `18-single-page.cbz` (same name), reopen. | Opens on its only page, with no error. |
 | C5.5 | Look at `~/.local/share/gutter/progress.ini`. | One section per book, with its path and page. |
+
+---
+
+## Part D: Step 3, library
+
+Gutter now starts on the library instead of an empty reader. Re-run A1 and C5
+first, since opening books and saving progress changed. Rebuild the samples so
+you have the `29-library` folder (14 books, in `Saga`, `Paper Girls/2016` and
+`One-shots`, plus a `readme.txt` that should be ignored).
+
+To start from an empty library, quit Gutter and delete
+`~/.local/share/gutter/library.json`.
+
+### D1. Adding folders
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D1.1 | Start Gutter with an empty library. | "Your library is empty" with an **Add Folder…** button. |
+| D1.2 | Click **Add Folder…** and choose `gutter-samples/29-library`. | A spinner and "Scanning folders…" in the footer, then a grid of 14 books and "14 books". `readme.txt` doesn't appear. |
+| D1.3 | Quit and restart Gutter. | The grid appears straight away, with the same 14 books. |
+| D1.4 | Open the toolbar menu (⋮) and choose **Library Folders…**. | One folder listed. |
+| D1.5 | Add `gutter-samples/29-library/Saga` as a folder too. | Still 14 books, and still one folder in the list (it's already inside the first). |
+| D1.6 | In **Library Folders…**, remove the folder. | The grid empties and the "Your library is empty" message comes back. The files on disk are untouched. Add the folder again before carrying on. |
+| D1.7 | Add a large folder of your own comics. | The grid fills in while scanning. Gutter stays responsive. Note how long the first scan takes, then press **F5** and note how long the rescan takes (it should be much quicker). |
+
+### D2. The grid and book details
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D2.1 | Look at the Saga books. | Titled "Saga #1", "Saga #2", "Saga #3", "Saga #10" and "Saga Annual 1", in that order, with "Chapter 1" and so on underneath. The files are called `issue-1.cbz` and so on, so these names come from ComicInfo.xml. |
+| D2.2 | Look at the Paper Girls books. | "Paper Girls #1", "#2", "#3", taken from the file names (`Paper Girls 001 (2016) (Digital).cbz`). |
+| D2.3 | Look at `08-garbage`. | A blank cover with "Can't be opened" in red. |
+| D2.4 | Look at the covers. | Each book shows its first page (Saga 1, PG 1, PDF 1, EPUB 1, M1, Maus). |
+| D2.5 | Make the window wider and narrower. | The number of columns changes and the covers grow to fill each row. |
+| D2.6 | In your own large library, scroll quickly to the bottom. | Covers fill in as you go without the scrolling stuttering. Scroll back up: covers seen before appear immediately. |
+| D2.7 | Click in the search box, press **Down**, then use the arrow keys. | A highlighted book moves with the arrows. **Enter** opens it. |
+
+### D3. Opening books and coming back
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D3.1 | Click "Maus". | The reader opens on page 1. The window title says "Maus — Gutter". |
+| D3.2 | Press **Esc**. | Back to the library, scrolled where you left it. |
+| D3.3 | Open "Saga #2", click the back arrow at the top of the toolbar, then open "Maus". Then do the same with **Alt+Left**. | Each time the library comes back, and the next book opens in the reader. Arrow keys pressed in the library don't turn the hidden book's pages. |
+| D3.4 | Press **F** for full screen, then **Esc** twice. | The first Esc leaves full screen, the second goes back to the library. |
+| D3.5 | Click `08-garbage`. | A red message at the top of the library: could not open, unrecognised format. The reader doesn't open. Close the message with its ✕. |
+| D3.6 | Press **Ctrl+O** in the library and open `01-basic.cbz` (not in the library). | It opens in the reader as before. |
+| D3.7 | Start Gutter from a terminal with `gutter gutter-samples/01-basic.cbz`. | It opens straight into the reader. **Esc** shows the library. |
+| D3.8 | Drop a comic file on the library window. | It opens in the reader. |
+
+### D4. Read and unread
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D4.1 | Note that titles of books you haven't started are in bold. Open "Saga #1", go to page 2, press **Esc**. | A thin progress bar under the cover and "Page 2 of 3" underneath. The title is no longer bold. |
+| D4.2 | Open "Saga #1" again. | It opens on page 2. |
+| D4.3 | Press **End**, then **Esc**. | The cover is faded with a ✓ badge: the book is marked read. |
+| D4.4 | Right-click "Saga #2" and choose **Mark as Read**. | Faded with a ✓. |
+| D4.5 | Right-click "Saga #1" and choose **Mark as Unread**. | Bold again, no badge, no progress bar. Opening it starts at page 1. |
+| D4.6 | Quit and restart. | Every book shows the same state as before. |
+| D4.7 | Right-click a book and choose **Show in Folder**. | Your file manager opens the folder the book is in. |
+
+### D5. Search, filter and sort
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D5.1 | Press **Ctrl+F** and type `saga`. | Only the 5 Saga books. The footer says "5 of 14 books". |
+| D5.2 | Type `saga annual` instead. | Only "Saga Annual 1". |
+| D5.3 | Type `writer` instead. | The Saga books (their ComicInfo.xml has "Sample Writer"). |
+| D5.4 | Type `zzz`. | "No books match" with a **Show All Books** button. Click it: everything comes back and the search box is cleared. |
+| D5.5 | Choose **Unread**, then **In progress**, then **Read** in the first drop-down. | Only the matching books each time (use the states you set in D4). |
+| D5.6 | Choose **Title** in the sort drop-down. | Books in alphabetical order by title, with numbers in natural order (#2 before #10). |
+| D5.7 | Choose **Recently read**. | The books you opened last come first, newest first; books never opened come after. |
+| D5.8 | Choose **Recently added**, then quit and restart. | The sort and filter you chose are still selected. |
+
+### D6. Keeping up with changes
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| D6.1 | With Gutter open, copy `01-basic.cbz` into `29-library/One-shots`. | Within about 2 seconds the book appears in the grid. |
+| D6.2 | Rename it to `Basic.cbz` in your file manager. | The grid updates to the new name. |
+| D6.3 | Delete it. | It disappears from the grid. |
+| D6.4 | Quit Gutter, add a comic to the folder, start Gutter. | The new book appears after a moment. |
+| D6.5 | Add a folder on a USB stick, quit, unplug the stick, start Gutter. | That folder's books are still listed (they come back when the stick is plugged in and you press **F5**). |
+| D6.6 | Look at `~/.local/share/gutter/library.json` and `~/.cache/gutter/covers/`. | The library file lists your folders and books; the cache folder holds one small JPEG per cover. Delete the covers folder and restart: the covers are made again. |
 
 ---
 

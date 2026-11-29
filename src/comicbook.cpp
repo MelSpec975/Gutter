@@ -110,10 +110,21 @@ void ComicBook::moveToSpread(int spread)
         return;
     }
     m_currentPage = page;
-    if (m_progress && m_source.isLocalFile()) {
-        m_progress->savePage(m_source.toLocalFile(), m_currentPage);
-    }
+    saveProgress();
     Q_EMIT currentPageChanged();
+}
+
+void ComicBook::saveProgress()
+{
+    if (!m_progress || !m_source.isLocalFile()) {
+        return;
+    }
+    const QString path = m_source.toLocalFile();
+    m_progress->savePage(path, m_currentPage, pageCount());
+    // Reaching the last page counts as finishing the book.
+    if (atEnd() && !m_progress->load(path).read) {
+        m_progress->setRead(path, true);
+    }
 }
 
 void ComicBook::setCurrentPage(int page)
@@ -242,6 +253,8 @@ bool ComicBook::open(const QUrl &url)
     const bool rightToLeft = saved.rightToLeft.value_or(m_pages->prefersRightToLeft());
     const bool directionChanged = rightToLeft != m_rightToLeft;
     m_rightToLeft = rightToLeft;
+
+    saveProgress();
 
     setErrorString({});
     Q_EMIT loaded();

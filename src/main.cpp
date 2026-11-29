@@ -10,10 +10,17 @@
 #include <QUrl>
 
 #include <KAboutData>
+#ifdef GUTTER_HAVE_I18NQML
+#include <KLocalizedQmlContext>
+#else
 #include <KLocalizedContext>
+#endif
 #include <KLocalizedString>
 
 #include "comicbook.h"
+#include "coverimageprovider.h"
+#include "library.h"
+#include "libraryfilter.h"
 #include "pageimageprovider.h"
 #include "progressstore.h"
 
@@ -48,7 +55,11 @@ int main(int argc, char *argv[])
     about.processCommandLine(&parser);
 
     QQmlApplicationEngine engine;
+#ifdef GUTTER_HAVE_I18NQML
+    KLocalization::setupLocalizedContext(&engine);
+#else
     engine.rootContext()->setContextObject(new KLocalizedContext(&engine));
+#endif
 
     // The engine takes ownership of the provider.
     auto *provider = new PageImageProvider;
@@ -64,6 +75,24 @@ int main(int argc, char *argv[])
         settings.setValue(QStringLiteral("View/twoPageMode"), comic.twoPageMode());
     });
     qmlRegisterSingletonInstance("Gutter", 1, 0, "Comic", &comic);
+
+    engine.addImageProvider(QStringLiteral("covers"), new CoverImageProvider);
+    Library library(&progress);
+    LibraryFilter libraryView;
+    libraryView.setSourceModel(&library);
+    qmlRegisterSingletonInstance("Gutter", 1, 0, "Library", &library);
+    qmlRegisterSingletonInstance("Gutter", 1, 0, "LibraryView", &libraryView);
+    libraryView.setSortOrder(LibraryFilter::Sort(settings.value(QStringLiteral("Library/sort"), int(LibraryFilter::BySeries)).toInt()));
+    libraryView.setState(LibraryFilter::State(settings.value(QStringLiteral("Library/show"), int(LibraryFilter::All)).toInt()));
+    QObject::connect(&libraryView, &LibraryFilter::sortOrderChanged, &libraryView, [&libraryView, &settings] {
+        settings.setValue(QStringLiteral("Library/sort"), int(libraryView.sortOrder()));
+    });
+    QObject::connect(&libraryView, &LibraryFilter::stateChanged, &libraryView, [&libraryView, &settings] {
+        settings.setValue(QStringLiteral("Library/show"), int(libraryView.state()));
+    });
+    qmlRegisterUncreatableType<LibraryFilter>("Gutter", 1, 0, "LibraryFilter", QStringLiteral("Use LibraryView"));
+    // Show the cached library straight away and catch up with the disk.
+    library.rescan();
 
     if (!parser.positionalArguments().isEmpty()) {
         comic.open(QUrl::fromUserInput(parser.positionalArguments().constFirst(), QDir::currentPath(), QUrl::AssumeLocalFile));
