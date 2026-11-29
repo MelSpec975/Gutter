@@ -60,4 +60,11 @@ target_link_libraries(gutter PRIVATE
     KF6::CoreAddons
 )
 
+# KDE Frameworks 6.8 moved QML translation support into KF6::I18nQml and
+# deprecated KLocalizedContext. Use the new API where it exists.
+if(TARGET KF6::I18nQml)
+    target_link_libraries(gutter PRIVATE KF6::I18nQml)
+    target_compile_definitions(gutter PRIVATE GUTTER_HAVE_I18NQML)
+endif()
+
 install(TARGETS gutter ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})

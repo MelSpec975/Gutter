@@ -10,7 +10,11 @@
 #include <QUrl>
 
 #include <KAboutData>
+#ifdef GUTTER_HAVE_I18NQML
+#include <KLocalizedQmlContext>
+#else
 #include <KLocalizedContext>
+#endif
 #include <KLocalizedString>
 
 #include "comicbook.h"
@@ -51,7 +55,11 @@ int main(int argc, char *argv[])
     about.processCommandLine(&parser);
 
     QQmlApplicationEngine engine;
+#ifdef GUTTER_HAVE_I18NQML
+    KLocalization::setupLocalizedContext(&engine);
+#else
     engine.rootContext()->setContextObject(new KLocalizedContext(&engine));
+#endif
 
     // The engine takes ownership of the provider.
     auto *provider = new PageImageProvider;
