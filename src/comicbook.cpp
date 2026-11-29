@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "comicbook.h"
 
-#include "archivereader.h"
 #include "pageimageprovider.h"
+#include "pagesource.h"
+#include "progressstore.h"
 
 #include <QFileInfo>
 
-ComicBook::ComicBook(PageImageProvider *provider, QObject *parent)
+ComicBook::ComicBook(PageImageProvider *provider, ProgressStore *progress, QObject *parent)
     : QObject(parent)
     , m_provider(provider)
+    , m_progress(progress)
 {
 }
+
+ComicBook::~ComicBook() = default;
 
 QUrl ComicBook::source() const
 {
@@ -24,7 +28,12 @@ QString ComicBook::title() const
 
 bool ComicBook::isOpen() const
 {
-    return !m_pages.isEmpty();
+    return m_pages != nullptr;
+}
+
+bool ComicBook::isScalable() const
+{
+    return m_pages && m_pages->isScalable();
 }
 
 QString ComicBook::errorString() const
@@ -34,7 +43,7 @@ QString ComicBook::errorString() const
 
 int ComicBook::pageCount() const
 {
-    return m_pages.size();
+    return m_pages ? m_pages->pageCount() : 0;
 }
 
 int ComicBook::currentPage() const
@@ -47,37 +56,150 @@ int ComicBook::bookId() const
     return m_bookId;
 }
 
-QStringList ComicBook::pages() const
+bool ComicBook::twoPageMode() const
 {
-    return m_pages;
+    return m_twoPageMode;
 }
 
-void ComicBook::setCurrentPage(int page)
+bool ComicBook::rightToLeft() const
 {
-    if (m_pages.isEmpty()) {
+    return m_rightToLeft;
+}
+
+bool ComicBook::atStart() const
+{
+    return spreadOf(m_currentPage) <= 0;
+}
+
+bool ComicBook::atEnd() const
+{
+    return m_spreads.isEmpty() || spreadOf(m_currentPage) >= m_spreads.size() - 1;
+}
+
+QList<int> ComicBook::visiblePages() const
+{
+    const int spread = spreadOf(m_currentPage);
+    return spread < 0 ? QList<int>() : m_spreads.at(spread);
+}
+
+QString ComicBook::pageLabel() const
+{
+    const QList<int> pages = visiblePages();
+    if (pages.isEmpty()) {
+        return {};
+    }
+    if (pages.size() == 1) {
+        return QString::number(pages.first() + 1);
+    }
+    return QStringLiteral("%1–%2").arg(pages.first() + 1).arg(pages.last() + 1);
+}
+
+int ComicBook::spreadOf(int page) const
+{
+    return m_spreadOfPage.value(page, -1);
+}
+
+void ComicBook::moveToSpread(int spread)
+{
+    if (m_spreads.isEmpty()) {
         return;
     }
-    page = qBound(0, page, int(m_pages.size()) - 1);
+    spread = qBound(0, spread, int(m_spreads.size()) - 1);
+    const int page = m_spreads.at(spread).first();
     if (page == m_currentPage) {
         return;
     }
     m_currentPage = page;
+    if (m_progress && m_source.isLocalFile()) {
+        m_progress->savePage(m_source.toLocalFile(), m_currentPage);
+    }
     Q_EMIT currentPageChanged();
+}
+
+void ComicBook::setCurrentPage(int page)
+{
+    if (!m_pages) {
+        return;
+    }
+    moveToSpread(spreadOf(qBound(0, page, pageCount() - 1)));
+}
+
+bool ComicBook::isWidePage(int index) const
+{
+    const QSize size = pageSize(index);
+    return size.width() > size.height();
+}
+
+void ComicBook::rebuildSpreads()
+{
+    m_spreads.clear();
+    m_spreadOfPage.clear();
+    const int count = pageCount();
+    m_spreadOfPage.resize(count);
+
+    auto add = [this](QList<int> pages) {
+        for (int page : pages) {
+            m_spreadOfPage[page] = m_spreads.size();
+        }
+        m_spreads.append(std::move(pages));
+    };
+
+    if (!m_twoPageMode) {
+        for (int i = 0; i < count; ++i) {
+            add({i});
+        }
+        return;
+    }
+
+    // The cover is shown alone, like the front of a printed book, and so is
+    // any page that's already a double-page spread. Everything else pairs up.
+    int i = 0;
+    if (count > 0) {
+        add({0});
+        i = 1;
+    }
+    while (i < count) {
+        if (!isWidePage(i) && i + 1 < count && !isWidePage(i + 1)) {
+            add({i, i + 1});
+            i += 2;
+        } else {
+            add({i});
+            ++i;
+        }
+    }
+}
+
+void ComicBook::setTwoPageMode(bool enabled)
+{
+    if (enabled == m_twoPageMode) {
+        return;
+    }
+    m_twoPageMode = enabled;
+    Q_EMIT twoPageModeChanged();
+
+    if (m_pages) {
+        rebuildSpreads();
+        // Stay on the same page; it may now be the second half of a spread.
+        m_currentPage = m_spreads.at(spreadOf(m_currentPage)).first();
+        Q_EMIT currentPageChanged();
+    }
+}
+
+void ComicBook::setRightToLeft(bool rightToLeft)
+{
+    if (m_pages && m_progress && m_source.isLocalFile()) {
+        m_progress->saveRightToLeft(m_source.toLocalFile(), rightToLeft);
+    }
+    if (rightToLeft == m_rightToLeft) {
+        return;
+    }
+    m_rightToLeft = rightToLeft;
+    Q_EMIT rightToLeftChanged();
 }
 
 bool ComicBook::canOpen(const QUrl &url)
 {
-    static const QStringList extensions = {
-        QStringLiteral("cbz"),
-        QStringLiteral("zip"),
-        QStringLiteral("cbr"),
-        QStringLiteral("rar"),
-        QStringLiteral("cb7"),
-        QStringLiteral("7z"),
-        QStringLiteral("cbt"),
-        QStringLiteral("tar"),
-    };
-    return url.isLocalFile() && extensions.contains(QFileInfo(url.toLocalFile()).suffix().toLower());
+    return url.isLocalFile() && PageSource::supportedExtensions().contains(QFileInfo(url.toLocalFile()).suffix().toLower());
 }
 
 bool ComicBook::open(const QUrl &url)
@@ -94,53 +216,73 @@ bool ComicBook::open(const QUrl &url)
     }
 
     QString error;
-    const QStringList pages = ArchiveReader::listPages(path, &error);
-    if (pages.isEmpty()) {
+    std::shared_ptr<PageSource> pages = PageSource::open(path, &error);
+    if (!pages || pages->pageCount() == 0) {
         setErrorString(tr("Could not open %1: %2").arg(QFileInfo(path).fileName(), error));
         return false;
     }
 
+    m_pages = pages;
     m_source = url;
     m_title = QFileInfo(path).completeBaseName();
-    m_pages = pages;
-    m_currentPage = 0;
     ++m_bookId;
     if (m_provider) {
-        m_provider->setBook(m_bookId, path, m_pages);
+        m_provider->setBook(m_bookId, m_pages);
     }
+    rebuildSpreads();
+
+    ProgressStore::Entry saved;
+    if (m_progress) {
+        saved = m_progress->load(path);
+    }
+    // A book that lost pages since it was last read lands on its last page.
+    const int page = qBound(0, saved.page, pageCount() - 1);
+    m_currentPage = m_spreads.at(spreadOf(page)).first();
+
+    const bool rightToLeft = saved.rightToLeft.value_or(m_pages->prefersRightToLeft());
+    const bool directionChanged = rightToLeft != m_rightToLeft;
+    m_rightToLeft = rightToLeft;
 
     setErrorString({});
     Q_EMIT loaded();
     Q_EMIT currentPageChanged();
+    if (directionChanged) {
+        Q_EMIT rightToLeftChanged();
+    }
     return true;
 }
 
 QString ComicBook::pageUrl(int index) const
 {
-    if (index < 0 || index >= m_pages.size()) {
+    if (index < 0 || index >= pageCount()) {
         return {};
     }
     return QStringLiteral("image://pages/%1/%2").arg(m_bookId).arg(index);
 }
 
+QSize ComicBook::pageSize(int index) const
+{
+    return m_pages ? m_pages->pageSize(index) : QSize();
+}
+
 void ComicBook::nextPage()
 {
-    setCurrentPage(m_currentPage + 1);
+    moveToSpread(spreadOf(m_currentPage) + 1);
 }
 
 void ComicBook::previousPage()
 {
-    setCurrentPage(m_currentPage - 1);
+    moveToSpread(spreadOf(m_currentPage) - 1);
 }
 
 void ComicBook::firstPage()
 {
-    setCurrentPage(0);
+    moveToSpread(0);
 }
 
 void ComicBook::lastPage()
 {
-    setCurrentPage(m_pages.size() - 1);
+    moveToSpread(m_spreads.size() - 1);
 }
 
 void ComicBook::setErrorString(const QString &error)

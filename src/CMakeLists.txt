@@ -2,12 +2,24 @@
 
 # Core logic lives in a static library so the tests can link it.
 add_library(gutter_core STATIC
-    comicbook.cpp
-    comicbook.h
     archivereader.cpp
     archivereader.h
+    archivesource.cpp
+    archivesource.h
+    comicbook.cpp
+    comicbook.h
+    epubsource.cpp
+    epubsource.h
+    imagedecoder.cpp
+    imagedecoder.h
     pageimageprovider.cpp
     pageimageprovider.h
+    pagesource.cpp
+    pagesource.h
+    pdfsource.cpp
+    pdfsource.h
+    progressstore.cpp
+    progressstore.h
 )
 target_include_directories(gutter_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gutter_core PUBLIC
@@ -15,6 +27,7 @@ target_link_libraries(gutter_core PUBLIC
     Qt6::Gui
     Qt6::Quick
     LibArchive::LibArchive
+    Poppler::Qt6
 )
 
 add_executable(gutter main.cpp)

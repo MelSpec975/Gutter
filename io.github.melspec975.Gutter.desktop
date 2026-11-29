@@ -2,10 +2,10 @@
 Type=Application
 Name=Gutter
 GenericName=Comic Book Reader
-Comment=Read comic books in CBZ and CBR format
+Comment=Read comic books in CBZ, CBR, PDF and EPUB format
 Exec=gutter %f
 Icon=comic-book
 Terminal=false
 Categories=Qt;KDE;Graphics;Viewer;
-MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cb7;application/x-cbt;
-Keywords=comic;manga;cbz;cbr;reader;
+MimeType=application/vnd.comicbook+zip;application/vnd.comicbook-rar;application/x-cbz;application/x-cbr;application/x-cb7;application/x-cbt;application/pdf;application/epub+zip;
+Keywords=comic;manga;cbz;cbr;pdf;epub;reader;
