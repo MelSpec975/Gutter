@@ -311,11 +311,12 @@ To start from an empty library, quit Gutter and delete
 | --- | --- | --- |
 | D3.1 | Click "Maus". | The reader opens on page 1. The window title says "Maus — Gutter". |
 | D3.2 | Press **Esc**. | Back to the library, scrolled where you left it. |
-| D3.3 | Press **F** for full screen, then **Esc** twice. | The first Esc leaves full screen, the second goes back to the library. |
-| D3.4 | Click `08-garbage`. | A red message at the top of the library: could not open, unrecognised format. The reader doesn't open. Close the message with its ✕. |
-| D3.5 | Press **Ctrl+O** in the library and open `01-basic.cbz` (not in the library). | It opens in the reader as before. |
-| D3.6 | Start Gutter from a terminal with `gutter gutter-samples/01-basic.cbz`. | It opens straight into the reader. **Esc** shows the library. |
-| D3.7 | Drop a comic file on the library window. | It opens in the reader. |
+| D3.3 | Open "Saga #2", click the back arrow at the top of the toolbar, then open "Maus". Then do the same with **Alt+Left**. | Each time the library comes back, and the next book opens in the reader. Arrow keys pressed in the library don't turn the hidden book's pages. |
+| D3.4 | Press **F** for full screen, then **Esc** twice. | The first Esc leaves full screen, the second goes back to the library. |
+| D3.5 | Click `08-garbage`. | A red message at the top of the library: could not open, unrecognised format. The reader doesn't open. Close the message with its ✕. |
+| D3.6 | Press **Ctrl+O** in the library and open `01-basic.cbz` (not in the library). | It opens in the reader as before. |
+| D3.7 | Start Gutter from a terminal with `gutter gutter-samples/01-basic.cbz`. | It opens straight into the reader. **Esc** shows the library. |
+| D3.8 | Drop a comic file on the library window. | It opens in the reader. |
 
 ### D4. Read and unread
 
