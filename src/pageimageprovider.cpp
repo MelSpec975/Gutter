@@ -3,8 +3,26 @@
 
 #include "archivereader.h"
 
+#include <QBuffer>
 #include <QImage>
+#include <QImageReader>
 #include <QMutexLocker>
+
+namespace
+{
+
+// Largest page side we hand to the scene graph. Many GPUs (and the software
+// renderer) can't make textures bigger than 8192 pixels, and a page that big
+// is already sharper than any screen.
+constexpr int MaxPageSide = 8192;
+
+// Qt refuses to decode images that need more than 256 MB by default. A
+// 6000x9000 page stored as 16-bit PNG needs about 430 MB while decoding, so
+// allow more, but keep a ceiling so a malicious "image bomb" can't take all
+// the memory.
+constexpr int AllocationLimitMB = 1024;
+
+} // namespace
 
 PageImageProvider::PageImageProvider()
     : QQuickImageProvider(QQuickImageProvider::Image)
@@ -37,15 +55,46 @@ QImage PageImageProvider::requestImage(const QString &id, QSize *size, const QSi
         entry = m_pages.at(index);
     }
 
-    QImage image = QImage::fromData(ArchiveReader::readEntry(path, entry));
+    QByteArray data = ArchiveReader::readEntry(path, entry);
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    reader.setAllocationLimit(AllocationLimitMB);
+    reader.setAutoTransform(true);
+
+    const QSize fullSize = reader.size();
+
+    // Decide the size we want before decoding, so JPEG and other formats that
+    // support it can decode straight to the smaller size.
+    QSize target;
+    if (fullSize.isValid()) {
+        if (requestedSize.isValid() && !requestedSize.isEmpty()) {
+            target = fullSize.scaled(requestedSize, Qt::KeepAspectRatio);
+        }
+        if (fullSize.width() > MaxPageSide || fullSize.height() > MaxPageSide) {
+            const QSize capped = fullSize.scaled(MaxPageSide, MaxPageSide, Qt::KeepAspectRatio);
+            if (!target.isValid() || target.width() > capped.width() || target.height() > capped.height()) {
+                target = capped;
+            }
+        }
+    }
+    if (target.isValid()) {
+        reader.setScaledSize(target);
+    }
+
+    QImage image = reader.read();
     if (image.isNull()) {
+        qWarning("Could not decode page %d (%s): %s", index, qPrintable(entry), qPrintable(reader.errorString()));
         return {};
     }
-    if (size) {
-        *size = image.size();
+
+    // 16-bit and float pages take two to four times the memory for no visible
+    // gain on screen.
+    if (image.depth() > 32) {
+        image.convertTo(image.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
     }
-    if (requestedSize.isValid() && !requestedSize.isEmpty()) {
-        image = image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    if (size) {
+        *size = fullSize.isValid() ? fullSize : image.size();
     }
     return image;
 }

@@ -247,6 +247,16 @@ Kirigami.Page {
         visible: running
     }
 
+    // Shown instead of a blank page when a page is damaged or can't be decoded.
+    Kirigami.PlaceholderMessage {
+        anchors.centerIn: parent
+        width: parent.width - Kirigami.Units.gridUnit * 4
+        visible: Comic.isOpen && pageImage.status === Image.Error
+        icon.name: "image-missing"
+        text: i18nc("@info:placeholder", "This page couldn't be loaded")
+        explanation: i18nc("@info:placeholder", "The image may be damaged or in a format Gutter can't read. You can still turn to the other pages.")
+    }
+
     // Decode the next page in the background so turning to it is instant.
     Image {
         visible: false

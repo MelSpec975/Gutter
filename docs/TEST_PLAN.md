@@ -63,6 +63,10 @@ tests/manual/make-samples.sh ~/gutter-samples          # add --big for section A
 
 Below, `gutter` means `./build/bin/gutter` and `S` means `~/gutter-samples`.
 
+When run from the build folder, Gutter may print `Failed to register with host
+portal … App info not found for 'io.github.melspec975.Gutter'`. That's
+harmless: it only means the app's desktop file isn't installed (see 9.6).
+
 ### A1. Starting and opening
 
 | # | Do this | Expect |
@@ -137,7 +141,7 @@ footer.
 | 5.12 | Turn to any new page while scrolled down. | The new page starts at its top. |
 | 5.13 | Look at page 3 ("Double spread") in Fit Page and Fit Height. | Fits sideways; in Fit Height a horizontal scroll bar appears. |
 | 5.14 | Look at page 4 ("Tiny") in Fit Page, then Actual Size. | Fit Page blows it up to fill the window (blurry is fine). Actual Size shows it small and centred. |
-| 5.15 | Look at page 5 ("Huge", 6000×9000). | Loads within a couple of seconds and is sharp when zoomed in. No crash. |
+| 5.15 | Look at page 5 ("Huge", a 16-bit 6000×9000 PNG). | Loads within a couple of seconds and is sharp when zoomed in. No crash, and no "exceeds the current allocation limit" warning in the terminal. |
 | 5.16 | Set Fit Width, then turn the page. | The fit mode stays the same on the next page. |
 
 ### A6. Full screen
@@ -165,9 +169,9 @@ None of these should crash or freeze Gutter. After each one, open
 | 7.5 | Run `gutter /no/such/file.cbz`. | Window opens with "The file … does not exist." |
 | 7.6 | With `01-basic.cbz` open on page 5, try to open `08-garbage.cbz`. | Error bar appears, but book 1 stays open on page 5 and still works. |
 | 7.7 | Close the error bar with its ✕, then open a good comic after a failed one. | The bar goes away, and opening a good comic also clears it. |
-| 7.8 | Open `09-truncated.cbz` (half a download). | Either an error, or it opens with the pages that survived. Note which. No crash. |
-| 7.9 | Open `10-broken-page.cbz` and go to page 3. | Page 3 is blank (or shows an error); pages 1, 2, 4 and 5 still work and you can move past 3. No crash. |
-| 7.10 | Open `17-password.cbz`. | No crash. Write down what you see: an error, or blank pages. (Password support isn't planned for step 1.) |
+| 7.8 | Open `09-truncated.cbz` (half a download). | It opens with the pages that survived. Any page cut off part-way shows "This page couldn't be loaded" instead of a blank. No crash. |
+| 7.9 | Open `10-broken-page.cbz` and go to page 3. | Page 3 shows "This page couldn't be loaded". Pages 1, 2, 4 and 5 still work and you can move past 3. No crash. |
+| 7.10 | Open `17-password.cbz`. | No crash. Pages show "This page couldn't be loaded". (Password support isn't planned for step 1.) |
 | 7.11 | Rename or delete the open comic in Dolphin, then turn pages. | Pages already shown may still appear; others go blank. No crash. Opening another comic works. |
 
 ### A8. Performance and memory

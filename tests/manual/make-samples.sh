@@ -40,13 +40,13 @@ OUT="$(cd "$OUT" && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# page <file> <label> [colour] [WxH]
+# page <file> <label> [colour] [WxH] [bit depth]
 # Draws a page with a big label so you can tell pages apart at a glance.
 page() {
-    local file="$1" label="$2" colour="${3:-#f4e9d8}" size="${4:-800x1200}"
+    local file="$1" label="$2" colour="${3:-#f4e9d8}" size="${4:-800x1200}" depth="${5:-8}"
     "${IM[@]}" -size "$size" "xc:$colour" \
         -fill '#222' -gravity center -pointsize 140 -annotate 0 "$label" \
-        -bordercolor '#333' -border 12 "$file"
+        -bordercolor '#333' -border 12 -depth "$depth" "$file"
 }
 
 # fresh <name>: an empty staging folder for one sample
@@ -117,9 +117,10 @@ page "$d/1.png" "Normal"
 page "$d/2.png" "Tall" '#e8f4d8' 800x6000
 page "$d/3.png" "Double spread" '#f7d8d8' 2400x1200
 page "$d/4.png" "Tiny" '#eeeeee' 60x90
-page "$d/5.png" "Huge" '#f4e9d8' 6000x9000
+# 16-bit on purpose: it needs ~430 MB to decode, over Qt's default limit.
+page "$d/5.png" "Huge" '#f4e9d8' 6000x9000 16
 zipdir "$d" "$OUT/05-page-shapes.cbz"
-made 05-page-shapes.cbz "normal, tall webtoon, wide spread, tiny, 6000x9000"
+made 05-page-shapes.cbz "normal, tall webtoon, wide spread, tiny, 16-bit 6000x9000"
 
 # 06 Leading zeros and mixed padding.
 d=$(fresh padding)
