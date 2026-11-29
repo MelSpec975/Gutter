@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QDir>
+#include <QIcon>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QUrl>
+
+#include <KAboutData>
+#include <KLocalizedContext>
+#include <KLocalizedString>
+
+#include "comicbook.h"
+#include "pageimageprovider.h"
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+
+    // Use the Plasma style when nothing else was asked for, so Gutter looks
+    // native on KDE while still running elsewhere.
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+    }
+
+    KLocalizedString::setApplicationDomain("gutter");
+
+    KAboutData about(QStringLiteral("gutter"),
+                     i18nc("@title", "Gutter"),
+                     QStringLiteral("0.1.0"),
+                     i18n("A comic book reader for KDE"),
+                     KAboutLicense::GPL_V3,
+                     i18n("© 2026 The Gutter contributors"));
+    about.setDesktopFileName(QStringLiteral("io.github.melspec975.Gutter"));
+    about.setHomepage(QStringLiteral("https://github.com/MelSpec975/Gutter"));
+    about.setBugAddress("https://github.com/MelSpec975/Gutter/issues");
+    KAboutData::setApplicationData(about);
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("comic-book"), QIcon::fromTheme(QStringLiteral("application-x-cbz"))));
+
+    QCommandLineParser parser;
+    about.setupCommandLine(&parser);
+    parser.addPositionalArgument(QStringLiteral("file"), i18n("Comic book to open"), QStringLiteral("[file]"));
+    parser.process(app);
+    about.processCommandLine(&parser);
+
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextObject(new KLocalizedContext(&engine));
+
+    // The engine takes ownership of the provider.
+    auto *provider = new PageImageProvider;
+    engine.addImageProvider(QStringLiteral("pages"), provider);
+
+    ComicBook comic(provider);
+    qmlRegisterSingletonInstance("Gutter", 1, 0, "Comic", &comic);
+
+    if (!parser.positionalArguments().isEmpty()) {
+        comic.open(QUrl::fromUserInput(parser.positionalArguments().constFirst(), QDir::currentPath(), QUrl::AssumeLocalFile));
+    }
+
+    engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
+    if (engine.rootObjects().isEmpty()) {
+        return 1;
+    }
+    return app.exec();
+}
