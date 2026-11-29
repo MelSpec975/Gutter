@@ -112,7 +112,7 @@ Kirigami.Page {
         Kirigami.Action {
             icon.name: "document-open"
             text: i18nc("@action:intoolbar", "Open…")
-            shortcut: StandardKey.Open
+            tooltip: i18nc("@info:tooltip", "Open a comic (Ctrl+O)")
             onTriggered: page.openRequested()
         },
         Kirigami.Action {
@@ -136,8 +136,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.IconOnly
             checkable: true
             checked: Comic.twoPageMode
-            shortcut: "D"
-            onTriggered: Comic.twoPageMode = checked
+            onTriggered: Comic.twoPageMode = !Comic.twoPageMode
         },
         Kirigami.Action {
             icon.name: "format-text-direction-rtl"
@@ -147,8 +146,7 @@ Kirigami.Page {
             checkable: true
             checked: Comic.rightToLeft
             enabled: Comic.isOpen
-            shortcut: "M"
-            onTriggered: Comic.rightToLeft = checked
+            onTriggered: Comic.rightToLeft = !Comic.rightToLeft
         },
         Kirigami.Action {
             icon.name: "zoom-fit-best"
@@ -159,28 +157,24 @@ Kirigami.Page {
                 text: i18nc("@action:inmenu", "Fit Page")
                 checkable: true
                 checked: page.fitMode === "page"
-                shortcut: "Ctrl+0"
                 onTriggered: page.fitMode = "page"
             }
             Kirigami.Action {
                 text: i18nc("@action:inmenu", "Fit Width")
                 checkable: true
                 checked: page.fitMode === "width"
-                shortcut: "W"
                 onTriggered: page.fitMode = "width"
             }
             Kirigami.Action {
                 text: i18nc("@action:inmenu", "Fit Height")
                 checkable: true
                 checked: page.fitMode === "height"
-                shortcut: "H"
                 onTriggered: page.fitMode = "height"
             }
             Kirigami.Action {
                 text: i18nc("@action:inmenu", "Actual Size")
                 checkable: true
                 checked: page.fitMode === "custom" && page.zoomFactor === 1
-                shortcut: "Ctrl+1"
                 onTriggered: page.setZoom(1)
             }
         },
@@ -188,7 +182,6 @@ Kirigami.Page {
             icon.name: "zoom-in"
             text: i18nc("@action:intoolbar", "Zoom In")
             displayHint: Kirigami.DisplayHint.IconOnly
-            shortcut: StandardKey.ZoomIn
             enabled: Comic.isOpen && page.displayScale < page.maxZoom
             onTriggered: page.zoomBy(1.25)
         },
@@ -196,7 +189,6 @@ Kirigami.Page {
             icon.name: "zoom-out"
             text: i18nc("@action:intoolbar", "Zoom Out")
             displayHint: Kirigami.DisplayHint.IconOnly
-            shortcut: StandardKey.ZoomOut
             enabled: Comic.isOpen && page.displayScale > page.minZoom
             onTriggered: page.zoomBy(0.8)
         },
@@ -204,19 +196,31 @@ Kirigami.Page {
             icon.name: "view-fullscreen"
             text: i18nc("@action:intoolbar", "Full Screen")
             displayHint: Kirigami.DisplayHint.AlwaysHide
-            shortcut: StandardKey.FullScreen
             onTriggered: applicationWindow().toggleFullScreen()
         }
     ]
 
-    // Page-turning keys that don't belong on a visible button.
+    // Keyboard shortcuts live here rather than on the toolbar actions: an
+    // action's shortcut stops working when the toolbar is too narrow and
+    // tucks that action into its overflow menu.
+    Shortcut { sequence: StandardKey.Open; onActivated: page.openRequested() }
+    Shortcut { sequence: "D"; onActivated: Comic.twoPageMode = !Comic.twoPageMode }
+    Shortcut { sequence: "M"; enabled: Comic.isOpen; onActivated: Comic.rightToLeft = !Comic.rightToLeft }
+    Shortcut { sequence: "Ctrl+0"; enabled: Comic.isOpen; onActivated: page.fitMode = "page" }
+    Shortcut { sequence: "W"; enabled: Comic.isOpen; onActivated: page.fitMode = "width" }
+    Shortcut { sequence: "H"; enabled: Comic.isOpen; onActivated: page.fitMode = "height" }
+    Shortcut { sequence: "Ctrl+1"; enabled: Comic.isOpen; onActivated: page.setZoom(1) }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: Comic.isOpen; onActivated: page.zoomBy(1.25) }
+    Shortcut { sequence: StandardKey.ZoomOut; enabled: Comic.isOpen; onActivated: page.zoomBy(0.8) }
+
+    // Page-turning keys.
     Shortcut { sequence: "Right"; enabled: Comic.isOpen; onActivated: page.goRight() }
     Shortcut { sequence: "Left"; enabled: Comic.isOpen; onActivated: page.goLeft() }
     Shortcut { sequences: ["PgDown", "Space"]; enabled: Comic.isOpen; onActivated: page.scrollOrNext() }
     Shortcut { sequences: ["PgUp", "Shift+Space", "Backspace"]; enabled: Comic.isOpen; onActivated: page.scrollOrPrevious() }
     Shortcut { sequence: "Home"; enabled: Comic.isOpen; onActivated: Comic.firstPage() }
     Shortcut { sequence: "End"; enabled: Comic.isOpen; onActivated: Comic.lastPage() }
-    Shortcut { sequences: ["F", "F11"]; onActivated: applicationWindow().toggleFullScreen() }
+    Shortcut { sequences: ["F", "F11", StandardKey.FullScreen]; onActivated: applicationWindow().toggleFullScreen() }
     Shortcut {
         sequence: "Escape"
         enabled: applicationWindow().visibility === Window.FullScreen
