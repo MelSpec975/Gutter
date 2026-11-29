@@ -8,10 +8,19 @@ them one at a time, the way Kindle's Panel View does, but for your own CBZ and
 CBR files.
 
 > **Status:** early development. Gutter reads comic archives, PDFs and comic
-> EPUBs today. See the [roadmap](#roadmap) for what's coming.
+> EPUBs and keeps them in a library today. See the [roadmap](#roadmap) for what's coming.
 
 ## Features
 
+- A library of your comic folders, shown as a grid of covers. Gutter scans
+  sub-folders too and notices new, changed and removed files while it runs
+- Series, issue number, title and writer read from ComicInfo.xml, PDF and
+  EPUB details, or the file name (`Paper Girls 001 (2016).cbz`), with issues
+  in the right order (`1`, `1.5`, `2`, `10`, `Annual 1`)
+- Search by title, series, writer or file name; show unread, in-progress or
+  read books; sort by series, title, recently read or recently added
+- Books are marked read when you reach the last page, and can be marked read
+  or unread by hand
 - Opens CBZ, CBR, CB7 and CBT archives (anything libarchive can read)
 - Opens PDFs, re-rendering pages at your zoom level so they stay sharp
 - Opens comic and manga EPUBs (one picture per page); text EPUBs and
@@ -41,11 +50,22 @@ CBR files.
 | D | Two-page spreads on / off |
 | M | Right-to-left (manga) on / off |
 | Ctrl+O | Open a comic |
+| Esc | Back to the library (leaves full screen first) |
+
+In the library:
+
+| Key | Action |
+| --- | --- |
+| Ctrl+F | Search |
+| F5 | Look for new, changed and removed books |
+| Arrow keys, Enter | Pick a book and open it |
+| Ctrl+O | Open a comic that isn't in the library |
 
 You can also click the left or right third of the page to turn it.
 
-Gutter keeps your place in each book in `~/.local/share/gutter/progress.ini`
-and its view settings in `~/.config/gutter/gutter.ini`.
+Gutter keeps your place in each book in `~/.local/share/gutter/progress.ini`,
+the library in `~/.local/share/gutter/library.json`, cover thumbnails in
+`~/.cache/gutter/covers/`, and its settings in `~/.config/gutter/gutter.ini`.
 
 ## Roadmap
 
@@ -53,7 +73,7 @@ and its view settings in `~/.config/gutter/gutter.ini`.
 2. **More formats and reading modes:** PDF, EPUB, two-page spreads, manga
    right-to-left mode, and remembering your place in each book ✅
 3. **Library:** scan folders, cover grid, series and issue metadata from
-   ComicInfo.xml, read/unread tracking
+   ComicInfo.xml, read/unread tracking ✅
 4. **Frame-by-frame reading:** automatic panel detection, smooth panel-to-panel
    navigation, manual correction, and cached results per book
 

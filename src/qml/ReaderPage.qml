@@ -10,6 +10,7 @@ Kirigami.Page {
     id: page
 
     signal openRequested()
+    signal libraryRequested()
 
     // How the page is sized: "page" fits the whole page in the window,
     // "width" and "height" fit one dimension, "custom" uses zoomFactor.
@@ -221,11 +222,18 @@ Kirigami.Page {
     Shortcut { sequence: "Home"; enabled: Comic.isOpen; onActivated: Comic.firstPage() }
     Shortcut { sequence: "End"; enabled: Comic.isOpen; onActivated: Comic.lastPage() }
     Shortcut { sequences: ["F", "F11", StandardKey.FullScreen]; onActivated: applicationWindow().toggleFullScreen() }
+    // Escape leaves full screen first, then goes back to the library.
     Shortcut {
         sequence: "Escape"
-        enabled: applicationWindow().visibility === Window.FullScreen
-        onActivated: applicationWindow().toggleFullScreen()
+        onActivated: {
+            if (applicationWindow().visibility === Window.FullScreen) {
+                applicationWindow().toggleFullScreen()
+            } else {
+                page.libraryRequested()
+            }
+        }
     }
+    Shortcut { sequences: [StandardKey.Back]; onActivated: page.libraryRequested() }
 
     Rectangle {
         anchors.fill: parent

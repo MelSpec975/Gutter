@@ -7,19 +7,64 @@ import Gutter
 Kirigami.ApplicationWindow {
     id: root
 
-    title: Comic.isOpen ? i18nc("@title:window %1 is the comic's name", "%1 — Gutter", Comic.title) : i18nc("@title:window", "Gutter")
+    readonly property bool readerShown: pageStack.depth > 1
+
+    title: readerShown && Comic.isOpen ? i18nc("@title:window %1 is the comic's name", "%1 — Gutter", Comic.title) : i18nc("@title:window", "Gutter")
     width: Kirigami.Units.gridUnit * 50
     height: Kirigami.Units.gridUnit * 40
     minimumWidth: Kirigami.Units.gridUnit * 20
     minimumHeight: Kirigami.Units.gridUnit * 15
 
+    // One page at a time, even in a wide window: the library, or the reader.
+    pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.ToolBar
-    pageStack.initialPage: ReaderPage {
-        onOpenRequested: fileDialog.open()
+    pageStack.globalToolBar.showNavigationButtons: Kirigami.ApplicationHeaderStyle.ShowBackButton
+    pageStack.initialPage: LibraryPage {
+        id: libraryPage
+        onOpenFileRequested: fileDialog.open()
+        onOpenBookRequested: (url) => root.openBook(url)
+    }
+
+    Component {
+        id: readerComponent
+        ReaderPage {
+            onOpenRequested: fileDialog.open()
+            onLibraryRequested: root.showLibrary()
+        }
+    }
+
+    function openBook(url) {
+        if (Comic.open(url)) {
+            showReader()
+        } else if (!readerShown) {
+            libraryPage.showError(Comic.errorString)
+        }
+    }
+
+    function showReader() {
+        if (pageStack.depth < 2) {
+            pageStack.push(readerComponent)
+        }
+    }
+
+    function showLibrary() {
+        if (root.visibility === Window.FullScreen) {
+            root.visibility = Window.Windowed
+        }
+        while (pageStack.depth > 1) {
+            pageStack.pop()
+        }
     }
 
     function toggleFullScreen() {
         root.visibility = root.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
+    }
+
+    // A book given on the command line opens straight into the reader.
+    Component.onCompleted: {
+        if (Comic.isOpen) {
+            showReader()
+        }
     }
 
     FileDialog {
@@ -32,13 +77,13 @@ Kirigami.ApplicationWindow {
             i18n("EPUB books (*.epub)"),
             i18n("All files (*)"),
         ]
-        onAccepted: Comic.open(selectedFile)
+        onAccepted: root.openBook(selectedFile)
     }
 
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
         onEntered: (drag) => drag.accepted = drag.hasUrls && Comic.canOpen(drag.urls[0])
-        onDropped: (drop) => Comic.open(drop.urls[0])
+        onDropped: (drop) => root.openBook(drop.urls[0])
     }
 }

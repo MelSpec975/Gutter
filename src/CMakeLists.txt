@@ -6,12 +6,20 @@ add_library(gutter_core STATIC
     archivereader.h
     archivesource.cpp
     archivesource.h
+    bookinfo.cpp
+    bookinfo.h
     comicbook.cpp
     comicbook.h
+    coverimageprovider.cpp
+    coverimageprovider.h
     epubsource.cpp
     epubsource.h
     imagedecoder.cpp
     imagedecoder.h
+    library.cpp
+    library.h
+    libraryfilter.cpp
+    libraryfilter.h
     pageimageprovider.cpp
     pageimageprovider.h
     pagesource.cpp
@@ -26,6 +34,7 @@ target_link_libraries(gutter_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Quick
+    Qt6::Concurrent
     LibArchive::LibArchive
     Poppler::Qt6
 )
@@ -37,6 +46,9 @@ qt_add_resources(gutter "qml"
     FILES
         qml/Main.qml
         qml/ReaderPage.qml
+        qml/LibraryPage.qml
+        qml/BookCard.qml
+        qml/FoldersDialog.qml
 )
 
 target_link_libraries(gutter PRIVATE

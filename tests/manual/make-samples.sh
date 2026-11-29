@@ -316,6 +316,43 @@ made 27-drm.epub "error: protected by DRM"
 printf '%%PDF-1.7\nthis is not really a pdf\n' > "$OUT/28-damaged.pdf"
 made 28-damaged.pdf "error: damaged PDF"
 
+# ---- Step 3: library ----
+
+# 29 A small library: series in sub-folders, some with ComicInfo.xml and
+# some named only by file name, an annual, nested folders and a stray file.
+L="$OUT/29-library"
+rm -rf "$L"
+mkdir -p "$L/Saga" "$L/Paper Girls/2016" "$L/One-shots"
+comicinfo() { # comicinfo <dir> <series> <number> <title>
+    printf '<?xml version="1.0"?><ComicInfo><Series>%s</Series><Number>%s</Number><Title>%s</Title><Writer>Sample Writer</Writer></ComicInfo>' \
+        "$2" "$3" "$4" > "$1/ComicInfo.xml"
+}
+for n in 1 2 3 10; do
+    d=$(fresh "saga$n")
+    for p in 1 2 3; do page "$d/$p.png" "Saga $n" '#d8e4f7'; done
+    comicinfo "$d" "Saga" "$n" "Chapter $n"
+    zipdir "$d" "$L/Saga/issue-$n.cbz" # names say nothing; ComicInfo does
+done
+d=$(fresh sagaannual)
+for p in 1 2; do page "$d/$p.png" "Saga Annual" '#f7e4d8'; done
+comicinfo "$d" "Saga" "Annual 1" "The Annual"
+zipdir "$d" "$L/Saga/annual.cbz"
+for n in 001 002 003; do
+    d=$(fresh "pg$n")
+    for p in 1 2 3 4; do page "$d/$p.png" "PG $((10#$n))" '#f7d8ef'; done
+    zipdir "$d" "$L/Paper Girls/2016/Paper Girls $n (2016) (Digital).cbz"
+done
+d=$(fresh maus)
+for p in 1 2; do page "$d/$p.png" "Maus" '#eeeeee'; done
+zipdir "$d" "$L/One-shots/Maus.cbz"
+cp "$OUT/24-sample.pdf" "$L/One-shots/" 2>/dev/null || true
+cp "$OUT/25-comic.epub" "$L/One-shots/"
+cp "$OUT/23-manga-rtl.cbz" "$L/One-shots/"
+cp "$OUT/10-broken-page.cbz" "$L/One-shots/"
+cp "$OUT/08-garbage.cbz" "$L/One-shots/"
+echo 'not a comic' > "$L/One-shots/readme.txt"
+made 29-library/ "folder for the library: $(find "$L" -type f ! -name '*.txt' | wc -l) books"
+
 # 21 Big book (optional).
 if [ "$BIG" -eq 1 ]; then
     d=$(fresh big)

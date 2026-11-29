@@ -32,6 +32,9 @@ struct Package {
     QHash<QString, ManifestItem> manifest; // by id
     QStringList spine; // ids, in reading order
     bool rightToLeft = false;
+    QString title;
+    QString series;
+    QString seriesIndex;
 };
 
 // Turns an href found in @p baseFile into a path inside the archive.
@@ -72,7 +75,32 @@ Package parsePackage(const QString &opfPath, const QByteArray &opf)
             continue;
         }
         const auto attributes = reader.attributes();
-        if (reader.name() == QLatin1String("item")) {
+        if (reader.name() == QLatin1String("title") && reader.namespaceUri() == QLatin1String("http://purl.org/dc/elements/1.1/")) {
+            const QString title = reader.readElementText().simplified();
+            if (package.title.isEmpty()) {
+                package.title = title;
+            }
+        } else if (reader.name() == QLatin1String("meta")) {
+            // Series: Calibre's <meta name="calibre:series" content="…"/>, or
+            // EPUB 3's <meta property="belongs-to-collection">…</meta>.
+            const auto name = attributes.value(QLatin1String("name"));
+            const auto property = attributes.value(QLatin1String("property"));
+            if (name == QLatin1String("calibre:series")) {
+                package.series = attributes.value(QLatin1String("content")).toString().simplified();
+            } else if (name == QLatin1String("calibre:series_index")) {
+                package.seriesIndex = attributes.value(QLatin1String("content")).toString().trimmed();
+            } else if (property == QLatin1String("belongs-to-collection")) {
+                const QString series = reader.readElementText().simplified();
+                if (package.series.isEmpty()) {
+                    package.series = series;
+                }
+            } else if (property == QLatin1String("group-position")) {
+                const QString index = reader.readElementText().trimmed();
+                if (package.seriesIndex.isEmpty()) {
+                    package.seriesIndex = index;
+                }
+            }
+        } else if (reader.name() == QLatin1String("item")) {
             package.manifest.insert(attributes.value(QLatin1String("id")).toString(),
                                     {resolve(opfPath, attributes.value(QLatin1String("href")).toString()),
                                      attributes.value(QLatin1String("media-type")).toString()});
@@ -119,13 +147,13 @@ QSet<QString> encryptedFiles(const QByteArray &encryptionXml)
 namespace EpubSource
 {
 
-std::shared_ptr<ArchiveSource> open(const QString &path, QString *error)
+std::optional<Book> readBook(const QString &path, QString *error)
 {
-    auto fail = [error](const QString &message) {
+    auto fail = [error](const QString &message) -> std::optional<Book> {
         if (error) {
             *error = message;
         }
-        return nullptr;
+        return std::nullopt;
     };
 
     QString archiveError;
@@ -188,8 +216,24 @@ std::shared_ptr<ArchiveSource> open(const QString &path, QString *error)
         }
     }
 
-    std::shared_ptr<ArchiveSource> source = ArchiveSource::fromEntries(path, pages);
-    source->setPrefersRightToLeft(package.rightToLeft);
+    Book book;
+    book.pages = pages;
+    book.rightToLeft = package.rightToLeft;
+    book.title = package.title;
+    book.series = package.series;
+    // Calibre writes whole issues as "3.0".
+    book.seriesIndex = package.seriesIndex.endsWith(QLatin1String(".0")) ? package.seriesIndex.chopped(2) : package.seriesIndex;
+    return book;
+}
+
+std::shared_ptr<ArchiveSource> open(const QString &path, QString *error)
+{
+    const std::optional<Book> book = readBook(path, error);
+    if (!book) {
+        return nullptr;
+    }
+    std::shared_ptr<ArchiveSource> source = ArchiveSource::fromEntries(path, book->pages);
+    source->setPrefersRightToLeft(book->rightToLeft);
     return source;
 }
 
