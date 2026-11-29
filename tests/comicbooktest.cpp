@@ -15,9 +15,9 @@
 namespace
 {
 
-QByteArray pngBytes(int width, int height, QColor color)
+QByteArray pngBytes(int width, int height, QColor color, QImage::Format format = QImage::Format_RGB32)
 {
-    QImage image(width, height, QImage::Format_RGB32);
+    QImage image(width, height, format);
     image.fill(color);
     QByteArray bytes;
     QBuffer buffer(&bytes);
@@ -170,6 +170,27 @@ private Q_SLOTS:
         QVERIFY(book.open(QUrl::fromLocalFile(m_cbz)));
         QVERIFY(provider.requestImage(id, &size, QSize()).isNull());
         QVERIFY(provider.requestImage(QStringLiteral("garbage"), &size, QSize()).isNull());
+    }
+
+    void providerHandlesHugeDeepPages()
+    {
+        // A 16-bit page wider than the texture limit comes back as an 8-bit
+        // image no bigger than 8192 pixels on its longest side.
+        const QString path = m_dir.filePath(QStringLiteral("huge.cbz"));
+        QVERIFY(writeArchive(path, ARCHIVE_FORMAT_ZIP, {{QStringLiteral("wide.png"), pngBytes(9000, 300, Qt::red, QImage::Format_RGBX64)}}));
+
+        PageImageProvider provider;
+        ComicBook book(&provider);
+        QVERIFY(book.open(QUrl::fromLocalFile(path)));
+
+        const QString id = book.pageUrl(0).mid(QStringLiteral("image://pages/").size());
+        QSize size;
+        const QImage image = provider.requestImage(id, &size, QSize());
+        QVERIFY(!image.isNull());
+        QCOMPARE(size, QSize(9000, 300));
+        QCOMPARE(image.width(), 8192);
+        QVERIFY(image.depth() <= 32);
+        QCOMPARE(image.pixelColor(10, 10), QColor(Qt::red));
     }
 
     void failedOpenKeepsPreviousBook()
