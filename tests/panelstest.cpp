@@ -221,6 +221,23 @@ private Q_SLOTS:
         QVERIFY(matches(PanelDetector::detect(image), layout));
     }
 
+    void artBleedingBesidePanel()
+    {
+        // Black art bleeding off the left edge, beside the lower panel's
+        // border, belongs to that panel; it isn't a thin panel of its own.
+        const QList<QRectF> layout = {
+            {0.05, 0.05, 0.90, 0.40},
+            {0.05, 0.50, 0.90, 0.45},
+        };
+        QImage image = drawPage(layout);
+        QPainter p(&image);
+        p.fillRect(toPixels({0.00, 0.30, 0.055, 0.70}), Qt::black);
+        p.end();
+        const QList<QRectF> found = PanelDetector::detect(image);
+        QVERIFY2(found.size() == 2, qPrintable(describe(found)));
+        QVERIFY2(near(found[0], layout[0], 0.06), qPrintable(describe(found)));
+    }
+
     void blackGutters()
     {
         const QImage image = drawPage(Classic, Qt::black, Qt::white);

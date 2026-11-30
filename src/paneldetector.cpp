@@ -281,8 +281,10 @@ public:
         // balloon or a head poking out of it).
         // Unless it holds several drawn frames, joined by art that crosses
         // the gutter between them.
-        const std::vector<Box> frames = findFrames(region, piece);
+        // Then each must have gutter beyond all four sides, or lines in the
+        // art would cut a panel up.
         const bool filled = coverage(region, piece) >= 0.95;
+        const std::vector<Box> frames = findFrames(region, piece, filled ? 4 : 3);
         if (filled && frames.size() < 2) {
             out->push_back(region);
             return;
@@ -515,7 +517,7 @@ public:
     // Finds rectangles drawn in ink inside @p region: two parallel lines with
     // matching ends, joined at both ends by lines across. Sides may be
     // broken where a balloon or a figure crosses the frame.
-    std::vector<Box> findFrames(const Box &region, int piece) const
+    std::vector<Box> findFrames(const Box &region, int piece, int gutterSides) const
     {
         struct Line {
             int pos, from, to;
@@ -572,9 +574,9 @@ public:
             }
             return best;
         };
-        // A frame drawn on the page has gutter beyond most of at least three
-        // of its sides; lines in the art that happen to form a rectangle
-        // rarely do.
+        // A frame drawn on the page has gutter beyond most of at least
+        // @p gutterSides of its sides; lines in the art that happen to form
+        // a rectangle rarely do.
         auto facesGutter = [&](const Box &b) {
             auto share = [&](bool vertical, int pos, int from, int to, int out) {
                 int facing = 0;
@@ -590,7 +592,7 @@ public:
             };
             const int sides = (share(true, b.x0, b.y0, b.y1, -1) >= FrameGutter) + (share(true, b.x1, b.y0, b.y1, 1) >= FrameGutter)
                 + (share(false, b.y0, b.x0, b.x1, -1) >= FrameGutter) + (share(false, b.y1, b.x0, b.x1, 1) >= FrameGutter);
-            return sides >= 3;
+            return sides >= gutterSides;
         };
 
         std::vector<Box> frames;
@@ -855,6 +857,11 @@ private:
     // running off the page.
     std::optional<std::pair<Box, Box>> splitAtBorder(const Box &box, bool horizontal) const
     {
+        // Both sides must be big enough to be panels of their own, not a
+        // strip of art bleeding off the page beside a panel's border.
+        auto bigEnough = [&](const Box &b) {
+            return isPanelSized(b) && b.width() >= MinLeftoverSide * m_w && b.height() >= MinLeftoverSide * m_h;
+        };
         const int from = horizontal ? box.y0 : box.x0;
         const int to = horizontal ? box.y1 : box.x1;
         const int across = horizontal ? box.width() : box.height();
@@ -927,7 +934,7 @@ private:
                     }
                     const auto a = trimmed(first);
                     const auto b = trimmed(second);
-                    if (a && b && isPanelSized(*a) && isPanelSized(*b)) {
+                    if (a && b && bigEnough(*a) && bigEnough(*b)) {
                         best = line;
                         bestEnd = end;
                         bestStep = step;
@@ -1165,7 +1172,6 @@ QList<QRectF> PanelDetector::detect(const QImage &page, bool rightToLeft)
             continue;
         }
         std::vector<Box> parts;
-        if (getenv("TMPFRAMES") && !analysis.findFrames(pieces[i], i).empty()) parts.push_back(pieces[i]); else
         analysis.split(pieces[i], &parts);
         for (const Box &part : parts) {
             analysis.splitOverlaps(part, i, &boxes);
