@@ -32,6 +32,9 @@ files.
   in the right order (`1`, `1.5`, `2`, `10`, `Annual 1`)
 - Search by title, series, writer or file name; show unread, in-progress or
   read books; sort by series, title, recently read or recently added
+- Three ways to see the library: **Series** gathers the issues of each series
+  into one card showing the next issue to read and how many you've read;
+  **Books** shows every book on its own; **Folders** browses your folders
 - Books are marked read when you reach the last page, and can be marked read
   or unread by hand
 - Opens CBZ, CBR, CB7 and CBT archives (anything libarchive can read)
@@ -82,7 +85,8 @@ In the library:
 | --- | --- |
 | Ctrl+F | Search |
 | F5 | Look for new, changed and removed books |
-| Arrow keys, Enter | Pick a book and open it |
+| Arrow keys, Enter | Pick a book and open it, or open a series or folder |
+| Backspace, Alt+Left | Back out of a series or folder |
 | Ctrl+O | Open a comic that isn't in the library |
 
 You can also click the left or right third of the page to turn it.

@@ -39,6 +39,11 @@ public:
     /// Path of the book shown at @p row.
     Q_INVOKABLE QString pathAt(int row) const;
 
+    /// Series order: series (or title), then volume, then issue number.
+    static bool seriesLessThan(const QModelIndex &left, const QModelIndex &right);
+    /// Title order, then path so the order is stable.
+    static bool titleLessThan(const QModelIndex &left, const QModelIndex &right);
+
 Q_SIGNALS:
     void searchTextChanged();
     void stateChanged();

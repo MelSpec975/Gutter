@@ -3,8 +3,9 @@
 This is a hands-on checklist for testing Gutter before a pull request is
 merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader) and Part C
 covers step 2 (PDF, EPUB, spreads, manga mode and progress). Part D covers
-step 3 (the library) and Part E step 4 (frame-by-frame panel reading). Part B
-says how to extend the plan as later steps land.
+step 3 (the library), Part E step 4 (frame-by-frame panel reading) and Part F
+the series and folder views. Part B says how to extend the plan as later steps
+land.
 
 The automated tests (`ctest`) cover archive reading, page sorting and
 navigation logic. This plan covers what they can't: the window, the keyboard,
@@ -277,8 +278,12 @@ Open `22-spreads.cbz` and turn on **Two Pages** (D).
 
 Gutter now starts on the library instead of an empty reader. Re-run A1 and C5
 first, since opening books and saving progress changed. Rebuild the samples so
-you have the `29-library` folder (14 books, in `Saga`, `Paper Girls/2016` and
-`One-shots`, plus a `readme.txt` that should be ignored).
+you have the `29-library` folder (15 books, in `Saga`, `Paper Girls/2016`,
+`New this week` and `One-shots`, plus a `readme.txt` that should be ignored).
+
+Since Part F, the library groups series into one card by default. For the
+checks in this part, click **Books** at the left of the library toolbar so
+every book shows on its own.
 
 To start from an empty library, quit Gutter and delete
 `~/.local/share/gutter/library.json`.
@@ -288,10 +293,10 @@ To start from an empty library, quit Gutter and delete
 | # | Do this | Expect |
 | --- | --- | --- |
 | D1.1 | Start Gutter with an empty library. | "Your library is empty" with an **Add Folder…** button. |
-| D1.2 | Click **Add Folder…** and choose `gutter-samples/29-library`. | A spinner and "Scanning folders…" in the footer, then a grid of 14 books and "14 books". `readme.txt` doesn't appear. |
-| D1.3 | Quit and restart Gutter. | The grid appears straight away, with the same 14 books. |
+| D1.2 | Click **Add Folder…** and choose `gutter-samples/29-library`. | A spinner and "Scanning folders…" in the footer, then a grid of 15 books and "15 books". `readme.txt` doesn't appear. |
+| D1.3 | Quit and restart Gutter. | The grid appears straight away, with the same 15 books. |
 | D1.4 | Open the toolbar menu (⋮) and choose **Library Folders…**. | One folder listed. |
-| D1.5 | Add `gutter-samples/29-library/Saga` as a folder too. | Still 14 books, and still one folder in the list (it's already inside the first). |
+| D1.5 | Add `gutter-samples/29-library/Saga` as a folder too. | Still 15 books, and still one folder in the list (it's already inside the first). |
 | D1.6 | In **Library Folders…**, remove the folder. | The grid empties and the "Your library is empty" message comes back. The files on disk are untouched. Add the folder again before carrying on. |
 | D1.7 | Add a large folder of your own comics. | The grid fills in while scanning. Gutter stays responsive. Note how long the first scan takes, then press **F5** and note how long the rescan takes (it should be much quicker). |
 
@@ -299,7 +304,7 @@ To start from an empty library, quit Gutter and delete
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| D2.1 | Look at the Saga books. | Titled "Saga #1", "Saga #2", "Saga #3", "Saga #10" and "Saga Annual 1", in that order, with "Chapter 1" and so on underneath. The files are called `issue-1.cbz` and so on, so these names come from ComicInfo.xml. |
+| D2.1 | Look at the Saga books. | Titled "Saga #1", "Saga #2", "Saga #3", "Saga #10", "Saga #11" and "Saga Annual 1", in that order, with "Chapter 1" and so on underneath. The files are called `issue-1.cbz` and so on, so these names come from ComicInfo.xml. |
 | D2.2 | Look at the Paper Girls books. | "Paper Girls #1", "#2", "#3", taken from the file names (`Paper Girls 001 (2016) (Digital).cbz`). |
 | D2.3 | Look at `08-garbage`. | A blank cover with "Can't be opened" in red. |
 | D2.4 | Look at the covers. | Each book shows its first page (Saga 1, PG 1, PDF 1, EPUB 1, M1, Maus). |
@@ -336,7 +341,7 @@ To start from an empty library, quit Gutter and delete
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| D5.1 | Press **Ctrl+F** and type `saga`. | Only the 5 Saga books. The footer says "5 of 14 books". |
+| D5.1 | Press **Ctrl+F** and type `saga`. | Only the 6 Saga books. The footer says "5 of 15 books". |
 | D5.2 | Type `saga annual` instead. | Only "Saga Annual 1". |
 | D5.3 | Type `writer` instead. | The Saga books (their ComicInfo.xml has "Sample Writer"). |
 | D5.4 | Type `zzz`. | "No books match" with a **Show All Books** button. Click it: everything comes back and the search box is cleared. |
@@ -441,6 +446,66 @@ Open `30-panels.cbz` with panel mode on, and correct the panels on page 6
 | E5.7 | Import a file that isn't a panel file (rename any text file to `.gut`). | "… is not a Gutter panel file." Nothing changes. |
 
 ---
+
+## Part F: Series and folder views
+
+The library can show a series as one card and browse by folder. Rebuild the
+samples first: `29-library` now has a `New this week` folder holding
+"Saga #11", so Saga is split across two folders. Start with **All books**
+and **Series** chosen in the two drop-downs, and nothing marked read (right-click
+any read book and choose **Mark as Unread**).
+
+### F1. Series view
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| F1.1 | Click **Series** at the left of the library toolbar. | Saga is one card, drawn as a small stack of covers with "6" in its corner badge and "6 issues" underneath. Paper Girls is one card with 3. Maus, the PDF, the EPUB, the manga sample and the two broken files are plain books. The footer still says "15 books". |
+| F1.2 | Click the Saga card. | The toolbar title changes to "Saga", a **Back** button appears, and the 6 issues show in order: #1, #2, #3, #10, #11, Annual 1. "Saga #11" is there even though it's in `New this week`. The footer says "6 books here". |
+| F1.3 | Press **Backspace**. Open Saga again and press **Alt+Left**. Open it again and click **Back**. If your mouse has a back button, try that too. | Each time you're back at the top-level grid. |
+| F1.4 | Open Saga, use the arrow keys and press **Enter** on "Saga #2". Press **Esc**. | The issue opens in the reader. Esc brings you back inside Saga, not to the top. |
+| F1.5 | Read "Saga #1" to the end (press **End**), press **Esc**, then **Back**. | The Saga card now shows the Saga 2 cover, a progress bar a sixth of the way along, and "1 of 6 read". |
+| F1.6 | Right-click the Saga card and choose **Read Next Issue**. | "Saga #2" opens straight away. |
+| F1.7 | Right-click the Saga card and choose **Mark Series as Read**. | The card fades with a ✓ and its cover goes back to Saga 1. Open it: every issue is marked read. Right-click the card and choose **Mark Series as Unread** to undo. |
+| F1.8 | Right-click the Saga card and choose **Show in Folder**. | Your file manager opens the folder of the next issue to read. |
+| F1.9 | In your own library, find series named with volumes and titles, such as `Y - THE LAST MAN - VOLUME 01 - UNMANNED (2003).cbr` or `theboys_vol1_thenameofthegame.cbz`. | Each is one series card ("Y - THE LAST MAN", "theboys"). Inside, the books read "Y - THE LAST MAN Vol. 1" and so on, in volume order (Vol. 2 before Vol. 10), with the title ("UNMANNED") underneath. This works straight after updating Gutter, without pressing F5. |
+
+### F2. Search, filter and sort with series
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| F2.1 | Type `saga` in the search box. | Just the Saga card, still saying "6 issues". The footer says "6 of 15 books". |
+| F2.2 | Type `saga annual` instead. | Not a series card: the "Saga Annual 1" book on its own, since it's the only match. Clear the search. |
+| F2.3 | Mark "Saga #1" as read, choose **Unread** in the first drop-down, and open Saga. | Only the 5 unread issues are inside. Go back and choose **All books** again. |
+| F2.4 | Open "Paper Girls #2" for a moment, then choose **Recently read** in the sort drop-down. | The Paper Girls card comes first, since it holds the book you opened last. |
+| F2.5 | Choose **Series** sorting again. Quit and restart Gutter. | The library comes back in the Series view. |
+
+### F3. Books view
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| F3.1 | Click **Books**. | Every book on its own, as in Part D. No Back button. |
+| F3.2 | Open Saga in the Series view, then click **Books**. | The flat grid of all 15 books, not just Saga's. |
+
+### F4. Folders view
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| F4.1 | Click **Folders**. | Four folder cards in name order: New this week (1 book), One-shots (6 books), Paper Girls (3 books), Saga (5 books). Each has a folder badge with its book count and shows its first book's cover; One-shots shows a working cover, not the broken file's blank one. No Back button: with one library folder, its contents are the top. |
+| F4.2 | Click **Paper Girls**. | The title is "Paper Girls" and there's one folder card, "2016". Click it: one Paper Girls series card. Click that: the three issues. |
+| F4.3 | Press **Backspace** three times. | Back out of the series, then up to Paper Girls, then to the top. A fourth press does nothing. |
+| F4.4 | Click **Saga**. | One Saga series card with 5 issues: inside a folder, a series only gathers that folder's issues, so #11 isn't here. |
+| F4.5 | Type `maus` in the search box. | Only the One-shots folder, with 1 book. Clear the search. |
+| F4.6 | Add a second library folder (for example `gutter-samples` itself, or a folder of your own comics) and go to the top of the Folders view. | One card for each library folder. Click one to browse it. Remove the extra folder afterwards. |
+| F4.7 | Right-click a folder card and choose **Open in File Manager**. | Your file manager opens that folder. |
+| F4.8 | Make the window narrow. | The Series / Books / Folders buttons shrink to icons with tooltips. |
+
+### F5. Keeping up
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| F5.1 | In the Series view, scroll down a little in your own large library, then copy a comic into one of its folders. | It appears without the grid jumping back to the top. |
+| F5.2 | Open Saga, then delete `New this week/Saga 011.cbz` in your file manager. | "Saga #11" disappears from the open series. Rebuild the samples afterwards to get it back. |
+| F5.3 | Open the Paper Girls folder in the Folders view, then remove the library folder in **Library Folders…**. | The view goes back to an empty library without errors. Add the folder again. |
 
 ## Part B: Extending the plan for later steps
 

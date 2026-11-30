@@ -95,6 +95,16 @@ private Q_SLOTS:
         QTest::newRow("group tag") << "[Scans] Akira 02.cbz" << "Akira" << "2";
         QTest::newRow("no number") << "Maus.cbz" << "" << "";
         QTest::newRow("only number") << "0042.cbz" << "" << "";
+        QTest::newRow("volume and title") << "Y - THE LAST MAN - VOLUME 01 - UNMANNED (2003) (Pudgy-DCP).cbr" << "Y - THE LAST MAN" << "Vol. 1";
+        QTest::newRow("volume ten") << "Y - THE LAST MAN - VOLUME 10 - WHYS AND WHEREFORES (2008) (Pudgy-DCP).cbr" << "Y - THE LAST MAN" << "Vol. 10";
+        QTest::newRow("vol.") << "Saga Vol. 2.cbz" << "Saga" << "Vol. 2";
+        QTest::newRow("v03") << "Saga v03 (2014).cbz" << "Saga" << "Vol. 3";
+        QTest::newRow("hash and title") << "Saga #12 - The Will.cbz" << "Saga" << "12";
+        QTest::newRow("number and title") << "Paper Girls 004 - Night Shift.cbz" << "Paper Girls" << "4";
+        QTest::newRow("book") << "Bone Book 1 - Out from Boneville.cbz" << "Bone" << "Book 1";
+        QTest::newRow("underscores, vol") << "theboys_vol1_thenameofthegame.cbz" << "theboys" << "Vol. 1";
+        QTest::newRow("underscores, vol 2") << "theboys_vol2_getsome.cbz" << "theboys" << "Vol. 2";
+        QTest::newRow("words, no number") << "The Last Man - Unmanned.cbz" << "" << "";
     }
 
     void parsesFileNames()
@@ -107,6 +117,28 @@ private Q_SLOTS:
         BookMetadata::parseFileName(fileName, &s, &n);
         QCOMPARE(s, series);
         QCOMPARE(n, number);
+    }
+
+    void parsesTitlesFromFileNames()
+    {
+        QString s;
+        QString n;
+        QString t;
+        BookMetadata::parseFileName(QStringLiteral("Y - THE LAST MAN - VOLUME 03 - ONE SMALL STEP (2004) (Pudgy-DCP).cbr"), &s, &n, &t);
+        QCOMPARE(t, QStringLiteral("ONE SMALL STEP"));
+        BookMetadata::parseFileName(QStringLiteral("Paper Girls 004 - Night Shift.cbz"), &s, &n, &t);
+        QCOMPARE(t, QStringLiteral("Night Shift"));
+        BookMetadata::parseFileName(QStringLiteral("theboys_vol2_getsome.cbz"), &s, &n, &t);
+        QCOMPARE(t, QStringLiteral("getsome"));
+        BookMetadata::parseFileName(QStringLiteral("Saga 012 (2013).cbz"), &s, &n, &t);
+        QVERIFY(t.isEmpty());
+
+        // Volumes sort in order, after plain issue numbers.
+        QStringList numbers = {QStringLiteral("Vol. 10"), QStringLiteral("Vol. 2"), QStringLiteral("3"), QStringLiteral("Vol. 1")};
+        std::sort(numbers.begin(), numbers.end(), [](const QString &a, const QString &b) {
+            return BookMetadata::compareIssueNumbers(a, b) < 0;
+        });
+        QCOMPARE(numbers, QStringList({QStringLiteral("3"), QStringLiteral("Vol. 1"), QStringLiteral("Vol. 2"), QStringLiteral("Vol. 10")}));
     }
 
     void sortsIssueNumbers()

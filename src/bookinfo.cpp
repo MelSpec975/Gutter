@@ -198,10 +198,13 @@ BookInfo BookInfo::fromJson(const QJsonObject &o)
 namespace BookMetadata
 {
 
-void parseFileName(const QString &fileName, QString *series, QString *number)
+void parseFileName(const QString &fileName, QString *series, QString *number, QString *title)
 {
     series->clear();
     number->clear();
+    if (title) {
+        title->clear();
+    }
 
     // Drop the extension and bracketed tags: "(2013)", "(Digital)", "[Group]".
     static const QRegularExpression brackets(QStringLiteral("\\s*[\\(\\[][^\\)\\]]*[\\)\\]]"));
@@ -213,12 +216,45 @@ void parseFileName(const QString &fileName, QString *series, QString *number)
     // "Series 012", "Series #12", "Series - 12", "Series 12 of 24".
     static const QRegularExpression issue(QStringLiteral("^(.*?\\S)[\\s.-]*#?(\\d+(?:\\.\\d+)?)(?:\\s+of\\s+\\d+)?$"),
                                           QRegularExpression::CaseInsensitiveOption);
-    const QRegularExpressionMatch match = issue.match(name);
-    if (!match.hasMatch()) {
+    // A number marked as one, with a title after it:
+    // "Y - The Last Man - Volume 01 - Unmanned", "Saga Vol. 2", "Saga v03",
+    // "Saga #12 - The Title", "Saga Book 1: Title".
+    static const QRegularExpression marked(
+        QStringLiteral("^(.*?\\S)[\\s.,-]*\\b(vol(?:ume)?\\.?|v(?=\\d)|book|tpb|issue|no\\.|#)\\s*(\\d+(?:\\.\\d+)?)"
+                       "(?:\\s+of\\s+\\d+)?(?:\\s*[-:.,]?\\s+(.*\\S))?\\s*$"),
+        QRegularExpression::CaseInsensitiveOption);
+    // A plain number with a title after a dash: "Saga 012 - The Title".
+    static const QRegularExpression titled(QStringLiteral("^(.*?\\S)[\\s.-]*#?(\\d+(?:\\.\\d+)?)(?:\\s+of\\s+\\d+)?\\s+[-:]\\s+(.*\\S)$"),
+                                           QRegularExpression::CaseInsensitiveOption);
+
+    QString parsedSeries;
+    QString parsedNumber;
+    QString parsedTitle;
+    // Marked numbers first, so "Saga Vol. 2" isn't read as series "Saga Vol".
+    if (const QRegularExpressionMatch match = marked.match(name); match.hasMatch()) {
+        parsedSeries = match.captured(1);
+        const QString kind = match.captured(2).toLower();
+        parsedNumber = stripLeadingZeros(match.captured(3));
+        // Volumes read "Vol. 2", so they sort after (and apart from) issues.
+        if (kind.startsWith(QLatin1Char('v'))) {
+            parsedNumber = QStringLiteral("Vol. ") + parsedNumber;
+        } else if (kind == QLatin1String("book") || kind == QLatin1String("tpb")) {
+            parsedNumber = QStringLiteral("Book ") + parsedNumber;
+        }
+        parsedTitle = match.captured(4);
+    } else if (const QRegularExpressionMatch match = issue.match(name); match.hasMatch()) {
+        parsedSeries = match.captured(1);
+        parsedNumber = stripLeadingZeros(match.captured(2));
+    } else if (const QRegularExpressionMatch match = titled.match(name); match.hasMatch()) {
+        parsedSeries = match.captured(1);
+        parsedNumber = stripLeadingZeros(match.captured(2));
+        parsedTitle = match.captured(3);
+    } else {
         return;
     }
-    QString parsedSeries = match.captured(1).trimmed();
-    while (parsedSeries.endsWith(QLatin1Char('-')) || parsedSeries.endsWith(QLatin1Char('.'))) {
+
+    parsedSeries = parsedSeries.trimmed();
+    while (parsedSeries.endsWith(QLatin1Char('-')) || parsedSeries.endsWith(QLatin1Char('.')) || parsedSeries.endsWith(QLatin1Char(','))) {
         parsedSeries.chop(1);
         parsedSeries = parsedSeries.trimmed();
     }
@@ -228,7 +264,10 @@ void parseFileName(const QString &fileName, QString *series, QString *number)
         return;
     }
     *series = parsedSeries;
-    *number = stripLeadingZeros(match.captured(2));
+    *number = parsedNumber;
+    if (title) {
+        *title = parsedTitle.trimmed();
+    }
 }
 
 int compareIssueNumbers(const QString &left, const QString &right)
@@ -247,6 +286,22 @@ int compareIssueNumbers(const QString &left, const QString &right)
         return aNumber ? -1 : 1;
     }
     return ArchiveReader::naturalCompare(left, right);
+}
+
+void fillFromFileName(BookInfo *info)
+{
+    QString series;
+    QString number;
+    QString title;
+    parseFileName(QFileInfo(info->path).fileName(), &series, &number, &title);
+    // Only fill in what the book itself didn't say.
+    info->series = series;
+    if (info->number.isEmpty()) {
+        info->number = number;
+    }
+    if (info->title.isEmpty()) {
+        info->title = title;
+    }
 }
 
 BookInfo read(const QString &path)
@@ -270,14 +325,7 @@ BookInfo read(const QString &path)
     }
 
     if (info.series.isEmpty()) {
-        QString series;
-        QString number;
-        parseFileName(file.fileName(), &series, &number);
-        // Only fill in what the book itself didn't say.
-        info.series = series;
-        if (info.number.isEmpty()) {
-            info.number = number;
-        }
+        fillFromFileName(&info);
     }
     return info;
 }
