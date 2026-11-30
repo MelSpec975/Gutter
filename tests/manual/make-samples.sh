@@ -387,8 +387,13 @@ panels "$d/06.png" '#f6f1e6' '#333' \
     40,40,460,360,1,white 540,40,220,360,2,white \
     40,440,220,320,3,white 300,440,460,320,4,white \
     40,800,720,360,5,white
+# Panels drawn over each other, with no gaps: one running off the top and
+# left of the page, an inset over its right side, one over its bottom edge,
+# and one butting up against it.
+panels "$d/07.png" white black \
+    0,0,616,570,1,'#b8c8e8' 464,114,304,396,2,'#e8c8b8' 40,546,320,372,3,'#c8e8b8' 400,570,360,600,4,'#e8e0b0'
 zipdir "$d" "$OUT/30-panels.cbz"
-made 30-panels.cbz "6 panel layouts, numbered in reading order"
+made 30-panels.cbz "7 panel layouts, numbered in reading order"
 
 # 31 The same grid as a manga: ComicInfo.xml says right to left.
 d=$(fresh panelsmanga)

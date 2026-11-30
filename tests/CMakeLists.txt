@@ -13,3 +13,8 @@ ecm_add_tests(
 # formatstest and librarytest draw PDFs with QPainter, which needs a GUI application; run it
 # without a display.
 set_tests_properties(formatstest librarytest panelstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# A tool for checking panel detection on real pages: draws the panels it
+# finds on each image. See tools/paneldebug.cpp.
+add_executable(paneldebug ${CMAKE_SOURCE_DIR}/tools/paneldebug.cpp)
+target_link_libraries(paneldebug PRIVATE gutter_core)

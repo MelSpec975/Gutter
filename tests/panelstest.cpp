@@ -162,6 +162,25 @@ private Q_SLOTS:
         QVERIFY(matches(PanelDetector::detect(image), layout));
     }
 
+    void overlappingPanels()
+    {
+        // Panels drawn over each other with no gutter between them, only
+        // their borders: an inset over the big panel's right side, a panel
+        // over its bottom edge, and one butting up against it. The big panel
+        // runs off the top and left of the page.
+        const QList<QRectF> layout = {
+            {0.00, 0.00, 0.77, 0.475},
+            {0.58, 0.095, 0.38, 0.33},
+            {0.05, 0.455, 0.40, 0.31},
+            {0.50, 0.475, 0.45, 0.50},
+        };
+        const QList<QRectF> found = PanelDetector::detect(drawPage(layout));
+        QCOMPARE(found.size(), layout.size());
+        for (int i = 0; i < layout.size(); ++i) {
+            QVERIFY2(near(found[i], layout[i], 0.025), qPrintable(describe({found[i]})));
+        }
+    }
+
     void blackGutters()
     {
         const QImage image = drawPage(Classic, Qt::black, Qt::white);

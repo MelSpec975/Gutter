@@ -378,11 +378,12 @@ Open `30-panels.cbz`, press **Home**, then turn panel mode on.
 | E1.6 | Page 4 (black gaps between panels). | Four panels, in order. |
 | E1.7 | Page 5 (a single splash panel). | The whole page is shown and the footer says "Whole page". **Right** goes straight on to page 6. |
 | E1.8 | Page 6 (white panels on cream paper). | Five panels, in order. |
-| E1.9 | On any panel, press **Z**. | The whole page, with nothing faded. Press **Z** or **Right** again: back to the same panel. |
-| E1.10 | Click the right third of the window, then the left third. | Next panel, then previous panel. **Space** and **Page Down** also go to the next panel. |
-| E1.11 | Make the window much smaller and much larger, and try full screen. | The panel always fits the window, with a small margin. |
-| E1.12 | Turn panel mode off (**P**). | The normal page view comes back, with two-page spreads if those were on. **Fit** and zoom work again. |
-| E1.13 | Quit and restart with panel mode on. | Panel mode is still on. |
+| E1.9 | Page 7 (panels drawn over each other, with no gaps). | Four panels, in order. Each zoom shows the whole of its panel, including the parts hidden under the panels on top. |
+| E1.10 | On any panel, press **Z**. | The whole page, with nothing faded. Press **Z** or **Right** again: back to the same panel. |
+| E1.11 | Click the right third of the window, then the left third. | Next panel, then previous panel. **Space** and **Page Down** also go to the next panel. |
+| E1.12 | Make the window much smaller and much larger, and try full screen. | The panel always fits the window, with a small margin. |
+| E1.13 | Turn panel mode off (**P**). | The normal page view comes back, with two-page spreads if those were on. **Fit** and zoom work again. |
+| E1.14 | Quit and restart with panel mode on. | Panel mode is still on. |
 
 ### E2. Manga
 
@@ -417,7 +418,7 @@ manga, borderless art, pages with panels that overlap, and scanned pages.
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| E4.1 | Read 10 pages of each book in panel mode. | Write down pages where panels are missed, merged, split wrongly or read in the wrong order. These are useful to send with a bug report (a screenshot with Z, plus the book's name). |
+| E4.1 | Read 10 pages of each book in panel mode. | Write down pages where panels are missed, merged, split wrongly or read in the wrong order. Save those pages as images with `tests/manual/extract-page.sh book.cbz 12` and send them with the bug report. `build/bin/paneldebug page.jpg` draws what the detector finds on a page. |
 | E4.2 | Open a 200-page book and go straight to the middle in panel mode. | The page appears at once, shown whole for a moment ("Finding panels…"), then zooms to the first panel. Turning on through the book doesn't stutter: the next pages are analysed in advance. |
 | E4.3 | Close the book and open it again. | Panels on pages you've seen appear immediately. |
 | E4.4 | Look in `~/.cache/gutter/panels/` and `~/.local/share/gutter/panels/`. | One file per book you've read in panel mode, and one per book you've corrected. Deleting the cache folder just means panels are found again. |
