@@ -1,0 +1,57 @@
+# Maintainer: Darrell (MelSpec975) <https://github.com/MelSpec975>
+#
+# Builds Gutter from the latest code on GitHub's main branch.
+# Install with:  makepkg -si
+# Update later:  run makepkg -si again (it fetches the newest commit).
+
+pkgname=gutter-git
+_pkgname=gutter
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+pkgdesc="Comic book reader for KDE with panel-by-panel reading (CBZ, CBR, PDF, EPUB)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/MelSpec975/Gutter"
+license=('GPL-3.0-or-later')
+depends=(
+  'gcc-libs'
+  'glibc'
+  'hicolor-icon-theme'
+  'kcoreaddons'
+  'ki18n'
+  'kirigami'
+  'libarchive'
+  'poppler-qt6'
+  'qqc2-desktop-style'
+  'qt6-base'
+  'qt6-declarative'
+)
+makedepends=('cmake' 'extra-cmake-modules' 'git' 'ninja')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+https://github.com/MelSpec975/Gutter.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$_pkgname"
+  # Version from CMakeLists.txt, plus how many commits since it last changed.
+  local ver rev
+  ver=$(sed -n 's/^project(gutter VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+  rev=$(git rev-list --count "$(git log -n1 --format=%H -S"VERSION $ver" -- CMakeLists.txt)"..HEAD)
+  printf '%s.r%s.g%s' "$ver" "$rev" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+  cmake -B build -S "$_pkgname" -G Ninja \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DBUILD_TESTING=ON
+  cmake --build build
+}
+
+check() {
+  QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

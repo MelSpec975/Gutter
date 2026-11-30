@@ -34,6 +34,7 @@ if(BUILD_TESTING)
 endif()
 
 install(FILES io.github.melspec975.Gutter.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(FILES io.github.melspec975.Gutter.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
 install(FILES icons/io.github.melspec975.Gutter.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
 
 feature_summary(WHAT ALL INCLUDE_QUIET_PACKAGES FATAL_ON_MISSING_REQUIRED_PACKAGES)

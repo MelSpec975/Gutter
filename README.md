@@ -106,6 +106,28 @@ the library in `~/.local/share/gutter/library.json`, panels you've corrected in
 4. **Frame-by-frame reading:** automatic panel detection, smooth panel-to-panel
    navigation, manual correction, and cached results per book ✅
 
+## Installing
+
+### Arch Linux
+
+Gutter has a `PKGBUILD` that builds and installs it as a normal Arch package,
+with its launcher entry, icon and Discover listing:
+
+```sh
+sudo pacman -S --needed base-devel git
+git clone https://github.com/MelSpec975/Gutter.git
+cd Gutter/packaging/arch
+makepkg -si
+```
+
+To update to the newest code later, run `makepkg -si` again in the same
+folder. To remove Gutter, run `sudo pacman -R gutter-git`.
+
+### Other distributions
+
+For now, build it from source as described below, then install it with
+`sudo cmake --install build`.
+
 ## Building
 
 You need CMake 3.20+, a C++20 compiler, Qt 6.6+, KDE Frameworks 6
@@ -134,13 +156,13 @@ On Arch:
 
 ```sh
 sudo pacman -S cmake ninja extra-cmake-modules qt6-base qt6-declarative \
-    kirigami ki18n kcoreaddons libarchive poppler-qt6
+    kirigami ki18n kcoreaddons libarchive poppler-qt6 qqc2-desktop-style
 ```
 
 Then build, test and run:
 
 ```sh
-cmake -B build -G Ninja
+cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr
 cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/bin/gutter path/to/comic.cbz

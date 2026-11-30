@@ -46,6 +46,8 @@ target_link_libraries(gutter_core PUBLIC
 )
 
 add_executable(gutter main.cpp)
+# The version shown by --version and the About page comes from project().
+target_compile_definitions(gutter PRIVATE GUTTER_VERSION="${PROJECT_VERSION}")
 
 qt_add_resources(gutter "qml"
     PREFIX "/"
