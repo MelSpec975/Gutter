@@ -20,6 +20,8 @@ add_library(gutter_core STATIC
     library.h
     libraryfilter.cpp
     libraryfilter.h
+    libraryshelf.cpp
+    libraryshelf.h
     pageimageprovider.cpp
     pageimageprovider.h
     paneldetector.cpp

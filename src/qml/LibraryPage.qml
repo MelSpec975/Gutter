@@ -12,10 +12,18 @@ Kirigami.ScrollablePage {
     signal openFileRequested()
     signal openBookRequested(url url)
 
-    title: i18nc("@title", "Library")
+    title: Shelf.locationTitle.length > 0 ? Shelf.locationTitle : i18nc("@title", "Library")
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.ToolBar
 
     actions: [
+        Kirigami.Action {
+            icon.name: "go-previous"
+            text: i18nc("@action:intoolbar", "Back")
+            tooltip: i18nc("@info:tooltip", "Back to where you were (Backspace)")
+            visible: Shelf.canGoUp
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: page.goUp()
+        },
         Kirigami.Action {
             icon.name: "document-open"
             text: i18nc("@action:intoolbar", "Open File…")
@@ -47,6 +55,22 @@ Kirigami.ScrollablePage {
     // Only while the library is the page on screen.
     Shortcut { sequence: StandardKey.Open; enabled: page.isCurrentPage; onActivated: page.openFileRequested() }
     Shortcut { sequences: [StandardKey.Refresh]; enabled: page.isCurrentPage; onActivated: Library.rescan() }
+    Shortcut { sequences: ["Backspace", "Alt+Left"]; enabled: page.isCurrentPage && Shelf.canGoUp && !searchField.activeFocus; onActivated: page.goUp() }
+
+    // Opens a book, or steps into a series or folder.
+    function activate(row, kind, url) {
+        if (kind === LibraryShelf.Book) {
+            page.openBookRequested(url)
+        } else {
+            Shelf.enter(row)
+            grid.currentIndex = grid.activeFocus ? 0 : -1
+        }
+    }
+
+    function goUp() {
+        Shelf.goUp()
+        grid.currentIndex = -1
+    }
 
     // Shows why a book couldn't be opened.
     function showError(message) {
@@ -71,6 +95,40 @@ Kirigami.ScrollablePage {
             visible: Library.count > 0
             contentItem: RowLayout {
                 spacing: Kirigami.Units.smallSpacing
+
+                // How books are arranged: series, every book, or folders.
+                QQC2.ButtonGroup { id: viewGroup }
+                Repeater {
+                    model: [
+                        { text: i18nc("@option:radio library view", "Series"), icon: "view-group", value: LibraryShelf.Series,
+                          tip: i18nc("@info:tooltip", "Show the issues of each series together") },
+                        { text: i18nc("@option:radio library view", "Books"), icon: "view-list-icons", value: LibraryShelf.Books,
+                          tip: i18nc("@info:tooltip", "Show every book on its own") },
+                        { text: i18nc("@option:radio library view", "Folders"), icon: "folder", value: LibraryShelf.Folders,
+                          tip: i18nc("@info:tooltip", "Browse the library folder by folder") },
+                    ]
+                    delegate: QQC2.ToolButton {
+                        required property var modelData
+                        text: modelData.text
+                        icon.name: modelData.icon
+                        checkable: true
+                        checked: Shelf.view === modelData.value
+                        display: page.width > Kirigami.Units.gridUnit * 40 ? QQC2.AbstractButton.TextBesideIcon : QQC2.AbstractButton.IconOnly
+                        QQC2.ButtonGroup.group: viewGroup
+                        QQC2.ToolTip.text: modelData.tip
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        onClicked: {
+                            Shelf.view = modelData.value
+                            grid.currentIndex = -1
+                        }
+                    }
+                }
+
+                Kirigami.Separator {
+                    Layout.fillHeight: true
+                    Layout.margins: Kirigami.Units.smallSpacing
+                }
 
                 Kirigami.SearchField {
                     id: searchField
@@ -126,9 +184,11 @@ Kirigami.ScrollablePage {
                 Layout.fillWidth: true
                 text: Library.scanning
                     ? i18ncp("@info:status", "Scanning folders… %1 book so far", "Scanning folders… %1 books so far", Library.count)
-                    : (grid.count === Library.count
-                        ? i18ncp("@info:status", "%1 book", "%1 books", Library.count)
-                        : i18nc("@info:status %1 shown out of %2", "%1 of %2 books", grid.count, Library.count))
+                    : (Shelf.canGoUp || Shelf.bookCount !== Library.count
+                        ? (Shelf.canGoUp
+                            ? i18ncp("@info:status books in the open series or folder", "%1 book here", "%1 books here", Shelf.bookCount)
+                            : i18nc("@info:status %1 shown out of %2", "%1 of %2 books", Shelf.bookCount, Library.count))
+                        : i18ncp("@info:status", "%1 book", "%1 books", Library.count))
                 color: Kirigami.Theme.disabledTextColor
             }
         }
@@ -143,22 +203,29 @@ Kirigami.ScrollablePage {
         cellWidth: Math.floor(width / columns)
         cellHeight: Math.round((cellWidth - Kirigami.Units.largeSpacing * 2) * 1.5) + Kirigami.Units.gridUnit * 3.5
 
-        model: LibraryView
+        model: Shelf
         keyNavigationEnabled: true
         currentIndex: -1
         activeFocusOnTab: true
         reuseItems: true
         cacheBuffer: cellHeight * 2
 
+        // The mouse's back button leaves a series or folder too.
+        TapHandler {
+            acceptedButtons: Qt.BackButton
+            onTapped: page.goUp()
+        }
+
         delegate: BookCard {
             width: grid.cellWidth
             height: grid.cellHeight
-            onOpenRequested: page.openBookRequested(url)
+            onOpenRequested: page.activate(index, kind, url)
+            onOpenNextRequested: page.openBookRequested(url)
         }
 
         Keys.onReturnPressed: {
             if (currentItem) {
-                page.openBookRequested(currentItem.url)
+                page.activate(currentIndex, currentItem.kind, currentItem.url)
             }
         }
 

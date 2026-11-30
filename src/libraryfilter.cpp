@@ -126,33 +126,46 @@ bool LibraryFilter::filterAcceptsRow(int sourceRow, const QModelIndex &sourcePar
     return true;
 }
 
-bool LibraryFilter::lessThan(const QModelIndex &left, const QModelIndex &right) const
+bool LibraryFilter::seriesLessThan(const QModelIndex &left, const QModelIndex &right)
 {
     auto text = [](const QModelIndex &index, int role) {
         return index.data(role).toString();
     };
+    // Books without a series sort among the series by their title.
+    auto key = [&](const QModelIndex &index) {
+        const QString series = text(index, Library::SeriesRole);
+        return series.isEmpty() ? text(index, Library::DisplayTitleRole) : series;
+    };
+    if (const int c = ArchiveReader::naturalCompare(key(left), key(right)); c != 0) {
+        return c < 0;
+    }
+    const int lv = left.data(Library::VolumeRole).toInt();
+    const int rv = right.data(Library::VolumeRole).toInt();
+    if (lv != rv) {
+        return lv < rv;
+    }
+    if (const int c = BookMetadata::compareIssueNumbers(text(left, Library::NumberRole), text(right, Library::NumberRole)); c != 0) {
+        return c < 0;
+    }
+    return titleLessThan(left, right);
+}
+
+bool LibraryFilter::titleLessThan(const QModelIndex &left, const QModelIndex &right)
+{
+    auto text = [](const QModelIndex &index, int role) {
+        return index.data(role).toString();
+    };
+    const int c = ArchiveReader::naturalCompare(text(left, Library::DisplayTitleRole), text(right, Library::DisplayTitleRole));
+    return c != 0 ? c < 0 : text(left, Library::PathRole) < text(right, Library::PathRole);
+}
+
+bool LibraryFilter::lessThan(const QModelIndex &left, const QModelIndex &right) const
+{
     auto byTitle = [&] {
-        const int c = ArchiveReader::naturalCompare(text(left, Library::DisplayTitleRole), text(right, Library::DisplayTitleRole));
-        return c != 0 ? c < 0 : text(left, Library::PathRole) < text(right, Library::PathRole);
+        return titleLessThan(left, right);
     };
     auto bySeries = [&] {
-        // Books without a series sort among the series by their title.
-        auto key = [&](const QModelIndex &index) {
-            const QString series = text(index, Library::SeriesRole);
-            return series.isEmpty() ? text(index, Library::DisplayTitleRole) : series;
-        };
-        if (const int c = ArchiveReader::naturalCompare(key(left), key(right)); c != 0) {
-            return c < 0;
-        }
-        const int lv = left.data(Library::VolumeRole).toInt();
-        const int rv = right.data(Library::VolumeRole).toInt();
-        if (lv != rv) {
-            return lv < rv;
-        }
-        if (const int c = BookMetadata::compareIssueNumbers(text(left, Library::NumberRole), text(right, Library::NumberRole)); c != 0) {
-            return c < 0;
-        }
-        return byTitle();
+        return seriesLessThan(left, right);
     };
 
     switch (m_sort) {

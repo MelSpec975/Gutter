@@ -21,6 +21,7 @@
 #include "coverimageprovider.h"
 #include "library.h"
 #include "libraryfilter.h"
+#include "libraryshelf.h"
 #include "pageimageprovider.h"
 #include "panels.h"
 #include "progressstore.h"
@@ -102,6 +103,16 @@ int main(int argc, char *argv[])
         settings.setValue(QStringLiteral("Library/show"), int(libraryView.state()));
     });
     qmlRegisterUncreatableType<LibraryFilter>("Gutter", 1, 0, "LibraryFilter", QStringLiteral("Use LibraryView"));
+
+    // How the grid arranges the books: series, every book, or folders.
+    LibraryShelf shelf;
+    shelf.setSourceModel(&libraryView);
+    shelf.setView(LibraryShelf::View(settings.value(QStringLiteral("Library/view"), int(LibraryShelf::Series)).toInt()));
+    QObject::connect(&shelf, &LibraryShelf::viewChanged, &shelf, [&shelf, &settings] {
+        settings.setValue(QStringLiteral("Library/view"), int(shelf.view()));
+    });
+    qmlRegisterSingletonInstance("Gutter", 1, 0, "Shelf", &shelf);
+    qmlRegisterUncreatableType<LibraryShelf>("Gutter", 1, 0, "LibraryShelf", QStringLiteral("Use Shelf"));
     // Show the cached library straight away and catch up with the disk.
     library.rescan();
 

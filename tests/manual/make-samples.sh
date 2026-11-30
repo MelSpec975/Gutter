@@ -342,6 +342,13 @@ for n in 001 002 003; do
     for p in 1 2 3 4; do page "$d/$p.png" "PG $((10#$n))" '#f7d8ef'; done
     zipdir "$d" "$L/Paper Girls/2016/Paper Girls $n (2016) (Digital).cbz"
 done
+# The newest Saga issue sits in another folder, to check that a series
+# gathers its issues from different folders.
+mkdir -p "$L/New this week"
+d=$(fresh saga11)
+for p in 1 2 3; do page "$d/$p.png" "Saga 11" '#d8e4f7'; done
+comicinfo "$d" "Saga" "11" "Chapter 11"
+zipdir "$d" "$L/New this week/Saga 011.cbz"
 d=$(fresh maus)
 for p in 1 2; do page "$d/$p.png" "Maus" '#eeeeee'; done
 zipdir "$d" "$L/One-shots/Maus.cbz"
