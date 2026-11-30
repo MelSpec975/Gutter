@@ -57,6 +57,14 @@ constexpr double EdgeMatch = 0.03;
 // panel of its own only if it is at least this big.
 constexpr double MinLeftoverArea = 0.04;
 constexpr double MinLeftoverSide = 0.10;
+// Panels that touch: a line of ink across this share of the piece, no
+// thicker than BorderReach, where the gutter share changes by BorderStep.
+constexpr double BorderInk = 0.9;
+constexpr int BorderReach = 6;
+constexpr double BorderStep = 0.03;
+// How far from the border to look for the gutter stopping, as a share of
+// the page (a panel drawn slightly over another hides the end of it).
+constexpr double BorderSearch = 0.03;
 
 // An edge of a panel: a straight stretch of its border. pos is the column
 // (vertical edges) or row (horizontal edges), from..to its extent, and
@@ -123,12 +131,21 @@ public:
                 sample(x, m_h - 1 - y);
             }
         }
-        const auto top = std::max_element(buckets.begin(), buckets.end());
-        if (samples == 0 || *top < samples * 0.4) {
+        if (samples == 0) {
             return false;
         }
+        const auto top = std::max_element(buckets.begin(), buckets.end());
+        int b = static_cast<int>(top - buckets.begin());
+        if (*top < samples * 0.4) {
+            // Art runs off much of the page. White paper is by far the most
+            // common, so if enough of the edge is white, the gutters are.
+            const int white = buckets[29] + buckets[30] + buckets[31];
+            if (white < samples * 0.15) {
+                return false;
+            }
+            b = static_cast<int>(std::max_element(buckets.begin() + 29, buckets.end()) - buckets.begin());
+        }
         // Average of the winning bucket and its neighbours.
-        const int b = static_cast<int>(top - buckets.begin());
         long long sum = 0;
         long long count = 0;
         for (int i = std::max(0, b - 1); i <= std::min(31, b + 1); ++i) {
@@ -232,6 +249,13 @@ public:
                 split(halves->first, out, depth + 1);
                 split(halves->second, out, depth + 1);
                 return;
+            }
+            for (const bool horizontal : {true, false}) {
+                if (const auto halves = splitAtBorder(box, horizontal)) {
+                    split(halves->first, out, depth + 1);
+                    split(halves->second, out, depth + 1);
+                    return;
+                }
             }
         }
         out->push_back(box);
@@ -617,6 +641,111 @@ private:
         } else {
             first.x1 = bestStart - 1;
             second.x0 = bestStart + bestLength;
+        }
+        return std::make_pair(*trimmed(first), *trimmed(second));
+    }
+
+    // Looks for panels that touch with no gutter between them, sharing a
+    // border: a line of ink right across @p box where the gutter on one
+    // side stops, such as the margin beside a panel that sits under one
+    // running off the page.
+    std::optional<std::pair<Box, Box>> splitAtBorder(const Box &box, bool horizontal) const
+    {
+        const int from = horizontal ? box.y0 : box.x0;
+        const int to = horizontal ? box.y1 : box.x1;
+        const int across = horizontal ? box.width() : box.height();
+        auto at = [&](int line, int i) {
+            return horizontal ? std::make_pair(box.x0 + i, line) : std::make_pair(line, box.y0 + i);
+        };
+        auto inkShare = [&](int line) {
+            int ink = 0;
+            for (int i = 0; i < across; ++i) {
+                const auto [x, y] = at(line, i);
+                ink += isInk(x, y) ? 1 : 0;
+            }
+            return double(ink) / across;
+        };
+        auto gutterShare = [&](int line) {
+            int gutter = 0;
+            for (int i = 0; i < across; ++i) {
+                const auto [x, y] = at(line, i);
+                gutter += outside(x, y) ? 1 : 0;
+            }
+            return double(gutter) / across;
+        };
+
+        int best = -1;
+        int bestEnd = -1;
+        double bestStep = BorderStep;
+        for (int line = from + BorderReach; line <= to - BorderReach; ++line) {
+            if (inkShare(line) < BorderInk) {
+                continue;
+            }
+            // The border may be a few pixels thick.
+            int end = line;
+            while (end < to - BorderReach && inkShare(end + 1) >= BorderInk) {
+                ++end;
+            }
+            if (end - line < BorderReach) {
+                // The most gutter found beside the border, counting only
+                // gutter at least BorderReach wide (not a speck of white).
+                const int search = std::max(BorderReach, int(BorderSearch * (horizontal ? m_h : m_w)));
+                auto besideBorder = [&](int start, int step) {
+                    double most = 0;
+                    for (int d = 0; d + BorderReach <= search; ++d) {
+                        double least = 1;
+                        for (int k = 0; k < BorderReach && least > 0; ++k) {
+                            const int at = start + step * (d + k);
+                            least = (at < from || at > to) ? 0 : std::min(least, gutterShare(at));
+                        }
+                        most = std::max(most, least);
+                    }
+                    return most;
+                };
+                const double before = besideBorder(line - 1, -1);
+                const double after = besideBorder(end + 1, 1);
+                // Art must lie right against the border on both sides; a
+                // border with gutter along one side is just a panel's edge.
+                bool artBothSides = true;
+                for (int d = 1; d <= BorderReach && artBothSides; ++d) {
+                    artBothSides = (line - d < from || gutterShare(line - d) <= 0.5) && (end + d > to || gutterShare(end + d) <= 0.5);
+                }
+                const double step = std::abs(before - after);
+                if (artBothSides && step > bestStep) {
+                    Box first = box;
+                    Box second = box;
+                    if (horizontal) {
+                        first.y1 = end;
+                        second.y0 = line;
+                    } else {
+                        first.x1 = end;
+                        second.x0 = line;
+                    }
+                    const auto a = trimmed(first);
+                    const auto b = trimmed(second);
+                    if (a && b && isPanelSized(*a) && isPanelSized(*b)) {
+                        best = line;
+                        bestEnd = end;
+                        bestStep = step;
+                    }
+                }
+            }
+            line = end;
+        }
+        if (best < 0) {
+            return std::nullopt;
+        }
+        Box first = box;
+        Box second = box;
+        if (horizontal) {
+            first.y1 = bestEnd;
+            second.y0 = best;
+        } else {
+            first.x1 = bestEnd;
+            second.x0 = best;
+        }
+        if (debugging()) {
+            qDebug("border split %s at %d-%d (step %.2f)", horizontal ? "across" : "down", best, bestEnd, bestStep);
         }
         return std::make_pair(*trimmed(first), *trimmed(second));
     }

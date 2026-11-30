@@ -181,6 +181,30 @@ private Q_SLOTS:
         }
     }
 
+    void panelsOverBleedingPanel()
+    {
+        // A panel running off the top and sides of the page, with a row of
+        // panels drawn slightly over its bottom edge, so nothing but their
+        // border lies between them.
+        const QList<QRectF> layout = {
+            {0.00, 0.00, 1.00, 0.42},
+            {0.05, 0.40, 0.42, 0.26},
+            {0.53, 0.40, 0.42, 0.26},
+            {0.05, 0.70, 0.90, 0.26},
+        };
+        const QList<QRectF> expected = {
+            {0.00, 0.00, 1.00, 0.405},
+            layout[1],
+            layout[2],
+            layout[3],
+        };
+        const QList<QRectF> found = PanelDetector::detect(drawPage(layout));
+        QVERIFY2(found.size() == expected.size(), qPrintable(describe(found)));
+        for (int i = 0; i < expected.size(); ++i) {
+            QVERIFY2(near(found[i], expected[i], 0.025), qPrintable(describe({found[i]})));
+        }
+    }
+
     void blackGutters()
     {
         const QImage image = drawPage(Classic, Qt::black, Qt::white);

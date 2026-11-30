@@ -6,6 +6,7 @@
 // Writes "<name>-panels.png" next to each image (or into the output folder)
 // with each panel outlined and numbered in reading order, and prints the
 // panels as page fractions.
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
@@ -23,6 +24,7 @@ int main(int argc, char *argv[])
     if (const int o = args.indexOf(QStringLiteral("-o")); o >= 0 && o + 1 < args.size()) {
         outDir = args.at(o + 1);
         args.remove(o, 2);
+        QDir().mkpath(outDir);
     }
     QTextStream out(stdout);
     if (args.isEmpty()) {
@@ -61,8 +63,11 @@ int main(int argc, char *argv[])
         p.end();
         const QFileInfo info(file);
         const QString target = (outDir.isEmpty() ? info.absolutePath() : outDir) + QLatin1Char('/') + info.completeBaseName() + QStringLiteral("-panels.png");
-        image.save(target);
-        out << "  saved " << target << "\n";
+        if (image.save(target)) {
+            out << "  saved " << target << "\n";
+        } else {
+            out << "  couldn't save " << target << "\n";
+        }
     }
     return 0;
 }
