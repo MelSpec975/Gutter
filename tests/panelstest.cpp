@@ -205,6 +205,22 @@ private Q_SLOTS:
         }
     }
 
+    void artJoiningFramedPanels()
+    {
+        // Something solid with no frame of its own (a plane, say) runs
+        // across the gutter between two framed panels and touches both.
+        const QList<QRectF> layout = {
+            {0.05, 0.05, 0.42, 0.40},
+            {0.53, 0.05, 0.42, 0.40},
+            {0.05, 0.55, 0.90, 0.40},
+        };
+        QImage image = drawPage(layout);
+        QPainter p(&image);
+        drawArt(p, toPixels({0.45, 0.15, 0.10, 0.15}), 99);
+        p.end();
+        QVERIFY(matches(PanelDetector::detect(image), layout));
+    }
+
     void blackGutters()
     {
         const QImage image = drawPage(Classic, Qt::black, Qt::white);
@@ -253,6 +269,17 @@ private Q_SLOTS:
         const QList<QRectF> rects = {{0.5, 0.5, 0.5, 0.5}, {0, 0, 1, 0.45}, {0, 0.5, 0.45, 0.5}};
         QCOMPARE(PanelDetector::readingOrder(rects), pick(rects, {1, 2, 0}));
         QCOMPARE(PanelDetector::readingOrder(rects, true), pick(rects, {1, 0, 2}));
+
+        // Art without a frame poking up beside the panels above it still
+        // comes after the panel beside it, and before the splash below.
+        const QList<QRectF> loose = {
+            {0.04, 0.08, 0.25, 0.18}, // top left
+            {0.29, 0.08, 0.36, 0.18}, // top right
+            {0.38, 0.15, 0.62, 0.31}, // a plane, reaching up between rows
+            {0.01, 0.26, 0.37, 0.27}, // beside the plane
+            {0.00, 0.44, 1.00, 0.56}, // the city under them all
+        };
+        QCOMPARE(PanelDetector::readingOrder(loose), pick(loose, {0, 1, 3, 2, 4}));
     }
 
     void init()

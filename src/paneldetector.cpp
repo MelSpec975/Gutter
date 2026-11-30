@@ -32,6 +32,7 @@ constexpr double SplitGutterShare = 0.85;
 // ...and at least this much of it must be real gutter, so a pale panel's
 // insides don't count.
 constexpr double SplitGutterMinimum = 0.5;
+constexpr double SplitMaxSolid = 0.03;
 
 // Above this share of the page, a single panel is the whole page.
 constexpr double WholePageArea = 0.85;
@@ -65,6 +66,14 @@ constexpr double BorderStep = 0.03;
 // How far from the border to look for the gutter stopping, as a share of
 // the page (a panel drawn slightly over another hides the end of it).
 constexpr double BorderSearch = 0.03;
+
+// A panel's frame: a rectangle drawn in ink, found even where other art
+// touches it. Each side must be inked along FrameInk of its length (balloons
+// may cover the rest), the lines no thicker than FrameThickness, and
+// three sides must face the gutter along FrameGutter of their length.
+constexpr double FrameInk = 0.65;
+constexpr int FrameThickness = 8;
+constexpr double FrameGutter = 0.5;
 
 // An edge of a panel: a straight stretch of its border. pos is the column
 // (vertical edges) or row (horizontal edges), from..to its extent, and
@@ -270,14 +279,20 @@ public:
     {
         // A piece that fills its rectangle is a single panel (perhaps with a
         // balloon or a head poking out of it).
-        if (coverage(region, piece) >= 0.95) {
+        // Unless it holds several drawn frames, joined by art that crosses
+        // the gutter between them.
+        const std::vector<Box> frames = findFrames(region, piece);
+        const bool filled = coverage(region, piece) >= 0.95;
+        if (filled && frames.size() < 2) {
             out->push_back(region);
             return;
         }
         std::vector<Edge> edges;
         for (bool vertical : {true, false}) {
             for (int inward : {1, -1}) {
-                findEdges(region, piece, vertical, inward, &edges);
+                if (!filled) {
+                    findEdges(region, piece, vertical, inward, &edges);
+                }
             }
         }
 
@@ -288,6 +303,7 @@ public:
             }
         }
         std::vector<Box> outlined;
+        size_t frameCount = 0;
         const int tolX = std::max(2, int(EdgeMatch * m_w));
         const int tolY = std::max(2, int(EdgeMatch * m_h));
         // fixedSides: which sides come from visible edges (left, top, right,
@@ -299,9 +315,11 @@ public:
             }
             // Borders followed into dark art can overshoot, so of two
             // outlines of the same panel the smaller is more likely right.
-            for (Box &other : outlined) {
+            for (size_t i = 0; i < outlined.size(); ++i) {
+                Box &other = outlined[i];
                 if (overlap(box, other) > 0.8 * std::min(box.area(), other.area())) {
-                    if (box.area() < other.area()) {
+                    // A drawn frame beats an outline pieced together from edges.
+                    if (i >= frameCount && box.area() < other.area()) {
                         other = box;
                     }
                     return;
@@ -309,6 +327,35 @@ public:
             }
             outlined.push_back(box);
         };
+        for (Box frame : frames) {
+            // A frame that stops just short of the region, leaving a strip
+            // of art too thin to be a panel, is a line inside the panel: the
+            // panel runs on to the region's edge (cut along a shared border).
+            const int nearX = int(MinPanelSide * m_w);
+            const int nearY = int(MinPanelSide * m_h);
+            auto artBetween = [&](const Box &strip) {
+                return strip.x1 >= strip.x0 && strip.y1 >= strip.y0 && coverage(strip, piece) >= 0.5;
+            };
+            if (frame.y0 - region.y0 < nearY && artBetween(Box{frame.x0, region.y0, frame.x1, frame.y0 - 1})) frame.y0 = region.y0;
+            if (region.y1 - frame.y1 < nearY && artBetween(Box{frame.x0, frame.y1 + 1, frame.x1, region.y1})) frame.y1 = region.y1;
+            if (frame.x0 - region.x0 < nearX && artBetween(Box{region.x0, frame.y0, frame.x0 - 1, frame.y1})) frame.x0 = region.x0;
+            if (region.x1 - frame.x1 < nearX && artBetween(Box{frame.x1 + 1, frame.y0, region.x1, frame.y1})) frame.x1 = region.x1;
+            if (isPanelSized(frame) && coverage(frame, piece) >= 0.85) {
+                bool duplicate = false;
+                for (const Box &other : outlined) {
+                    duplicate = duplicate || overlap(frame, other) > 0.8 * std::min(frame.area(), other.area());
+                }
+                if (!duplicate) {
+                    outlined.push_back(frame);
+                }
+            }
+        }
+        frameCount = outlined.size();
+        if (debugging()) {
+            for (const Box &b : outlined) {
+                qDebug("  frame %d,%d-%d,%d", b.x0, b.y0, b.x1, b.y1);
+            }
+        }
         for (const Edge &a : edges) {
             for (const Edge &b : edges) {
                 // Opposite sides of a panel: facing each other, with ends that
@@ -464,6 +511,153 @@ private:
         return w > 0 && h > 0 ? static_cast<long long>(w) * h : 0;
     }
 
+public:
+    // Finds rectangles drawn in ink inside @p region: two parallel lines with
+    // matching ends, joined at both ends by lines across. Sides may be
+    // broken where a balloon or a figure crosses the frame.
+    std::vector<Box> findFrames(const Box &region, int piece) const
+    {
+        struct Line {
+            int pos, from, to;
+        };
+        // u runs across the lines, v along them.
+        auto lines = [&](bool vertical) {
+            std::vector<Line> found;
+            const int u0 = vertical ? region.x0 : region.y0;
+            const int u1 = vertical ? region.x1 : region.y1;
+            const int v0 = vertical ? region.y0 : region.x0;
+            const int v1 = vertical ? region.y1 : region.x1;
+            const int minLength = int(MinEdge * (vertical ? m_h : m_w));
+            auto ink = [&](int u, int v) {
+                const int x = vertical ? u : v;
+                const int y = vertical ? v : u;
+                return u >= u0 && u <= u1 && inPiece(x, y, piece) && isInk(x, y);
+            };
+            for (int u = u0; u <= u1; ++u) {
+                int start = -1;
+                int gap = 0;
+                for (int v = v0; v <= v1 + 1; ++v) {
+                    // A border is a thin line: clear on at least one side.
+                    const bool on = v <= v1 && ink(u, v) && (!ink(u - FrameThickness, v) || !ink(u + FrameThickness, v));
+                    if (on) {
+                        if (start < 0) start = v;
+                        gap = 0;
+                    } else if (start >= 0 && (++gap > 2 || v > v1)) {
+                        const int end = v - gap;
+                        if (end - start + 1 >= minLength) {
+                            // Keep one of the rows that make up a thick line.
+                            const bool same = !found.empty() && found.back().pos >= u - FrameThickness && std::abs(found.back().from - start) <= 3
+                                && std::abs(found.back().to - end) <= 3;
+                            if (!same) found.push_back({u, start, end});
+                        }
+                        start = -1;
+                        gap = 0;
+                    }
+                }
+            }
+            return found;
+        };
+        // Share of a line across (rows if !vertical) near pos inked, best of a
+        // few neighbouring lines.
+        auto inkAcross = [&](bool vertical, int pos, int from, int to, int reach = 3) {
+            double best = 0;
+            for (int d = -reach; d <= reach; ++d) {
+                int n = 0;
+                for (int v = from; v <= to; ++v) {
+                    const int x = vertical ? pos + d : v;
+                    const int y = vertical ? v : pos + d;
+                    n += (inPiece(x, y, piece) && isInk(x, y)) ? 1 : 0;
+                }
+                best = std::max(best, double(n) / std::max(1, to - from + 1));
+            }
+            return best;
+        };
+        // A frame drawn on the page has gutter beyond most of at least three
+        // of its sides; lines in the art that happen to form a rectangle
+        // rarely do.
+        auto facesGutter = [&](const Box &b) {
+            auto share = [&](bool vertical, int pos, int from, int to, int out) {
+                int facing = 0;
+                for (int v = from; v <= to; ++v) {
+                    for (int i = 1; i <= FrameThickness; ++i) {
+                        if (vertical ? isOutside(pos + out * i, v) : isOutside(v, pos + out * i)) {
+                            ++facing;
+                            break;
+                        }
+                    }
+                }
+                return double(facing) / std::max(1, to - from + 1);
+            };
+            const int sides = (share(true, b.x0, b.y0, b.y1, -1) >= FrameGutter) + (share(true, b.x1, b.y0, b.y1, 1) >= FrameGutter)
+                + (share(false, b.y0, b.x0, b.x1, -1) >= FrameGutter) + (share(false, b.y1, b.x0, b.x1, 1) >= FrameGutter);
+            return sides >= 3;
+        };
+
+        std::vector<Box> frames;
+        const int tolX = std::max(2, int(EdgeMatch * m_w));
+        const int tolY = std::max(2, int(EdgeMatch * m_h));
+        for (const bool vertical : {true, false}) {
+            const std::vector<Line> found = lines(vertical);
+            const int tol = vertical ? tolY : tolX;
+            const int minGap = int(MinPanelSide * (vertical ? m_w : m_h));
+            for (size_t i = 0; i < found.size(); ++i) {
+                for (size_t j = i + 1; j < found.size(); ++j) {
+                    const Line &a = found[i];
+                    const Line &b = found[j];
+                    // One end must match; the other side may be broken
+                    // where art crosses it.
+                    if (b.pos - a.pos < minGap || (std::abs(a.from - b.from) > tol && std::abs(a.to - b.to) > tol)) {
+                        continue;
+                    }
+                    for (const Line *extent : {&a, &b}) {
+                        const int from = extent->from;
+                        const int to = extent->to;
+                        if (inkAcross(vertical, a.pos, from, to) < FrameInk || inkAcross(vertical, b.pos, from, to) < FrameInk
+                            || inkAcross(!vertical, from, a.pos, b.pos) < FrameInk || inkAcross(!vertical, to, a.pos, b.pos) < FrameInk) {
+                            continue;
+                        }
+                        Box box = vertical ? Box{a.pos, from, b.pos, to} : Box{from, a.pos, to, b.pos};
+                        // Out to the outer edge of a thick border.
+                        for (int i = 0; i < FrameThickness && box.x0 > region.x0 && inkAcross(true, box.x0 - 1, box.y0, box.y1, 0) >= FrameInk; ++i) --box.x0;
+                        for (int i = 0; i < FrameThickness && box.x1 < region.x1 && inkAcross(true, box.x1 + 1, box.y0, box.y1, 0) >= FrameInk; ++i) ++box.x1;
+                        for (int i = 0; i < FrameThickness && box.y0 > region.y0 && inkAcross(false, box.y0 - 1, box.x0, box.x1, 0) >= FrameInk; ++i) --box.y0;
+                        for (int i = 0; i < FrameThickness && box.y1 < region.y1 && inkAcross(false, box.y1 + 1, box.x0, box.x1, 0) >= FrameInk; ++i) ++box.y1;
+                        if (!isPanelSized(box) || !facesGutter(box)) {
+                            continue;
+                        }
+                        // Of two frames nearly the same, the smaller is right:
+                        // the larger reaches across a gutter to the next panel.
+                        bool duplicate = false;
+                        for (Box &other : frames) {
+                            if (overlap(box, other) > 0.8 * std::max(box.area(), other.area())) {
+                                duplicate = true;
+                                if (box.area() < other.area()) {
+                                    other = box;
+                                }
+                                break;
+                            }
+                        }
+                        if (!duplicate) {
+                            frames.push_back(box);
+                        }
+                    }
+                }
+            }
+        }
+        // A frame holding two or more smaller ones is lines that happen to
+        // run around a group of panels; keep the panels.
+        std::vector<Box> kept;
+        for (const Box &f : frames) {
+            int holds = 0;
+            for (const Box &g : frames) {
+                holds += (&f != &g && g.area() < f.area() * 0.8 && overlap(f, g) > 0.9 * g.area()) ? 1 : 0;
+            }
+            if (holds < 2) kept.push_back(f);
+        }
+        return kept;
+    }
+
+private:
     // Finds the straight stretches of a piece's outline that face the gutter
     // (vertical or horizontal, with the piece on the @p inward side), and
     // follows each along its border as far as the border goes.
@@ -586,19 +780,29 @@ private:
         const int from = horizontal ? box.y0 : box.x0;
         const int to = horizontal ? box.y1 : box.x1;
         const int across = horizontal ? box.width() : box.height();
+        // Art may cross a gutter only as thin lines, like a balloon's
+        // outline; something solid crossing it (a plane flying out of one
+        // panel past another) joins what it crosses.
+        const int maxSolid = std::max(6, int(across * SplitMaxSolid));
         auto isGutter = [&](int line) {
             int gutter = 0;
             int pale = 0;
+            int solid = 0;
+            int longestSolid = 0;
             for (int i = 0; i < across; ++i) {
                 const int x = horizontal ? box.x0 + i : line;
                 const int y = horizontal ? line : box.y0 + i;
                 if (outside(x, y)) {
                     ++gutter;
+                    solid = 0;
                 } else if (isBackground(x, y)) {
                     ++pale;
+                    solid = 0;
+                } else {
+                    longestSolid = std::max(longestSolid, ++solid);
                 }
             }
-            return gutter >= across * SplitGutterMinimum && gutter + pale >= across * SplitGutterShare;
+            return gutter >= across * SplitGutterMinimum && gutter + pale >= across * SplitGutterShare && longestSolid <= maxSolid;
         };
 
         int bestStart = -1;
@@ -837,6 +1041,9 @@ bool contains(const QRectF &outer, const QRectF &inner)
 // Panels a little apart still count as being in the same row or column,
 // since hand-drawn borders are rarely straight.
 constexpr qreal Slack = 0.02;
+// Without a clean cut, a cut may pass through a panel if less than this
+// share of it lies on the far side from its centre.
+constexpr qreal LooseCut = 0.4;
 
 void orderInto(QList<QRectF> panels, bool rightToLeft, bool rowsFirst, int depth, QList<QRectF> *out)
 {
@@ -887,7 +1094,42 @@ void orderInto(QList<QRectF> panels, bool rightToLeft, bool rowsFirst, int depth
             return;
         }
     }
-    // No clean cut: fall back to top to bottom, then across.
+    // No clean cut, as when a panel drawn over a big one pokes out of it.
+    // Cut where each panel lies mostly on its own side, rows first.
+    for (bool rows : {true, false}) {
+        qreal bestCut = -1;
+        qreal bestStraddle = LooseCut;
+        for (const QRectF &at : panels) {
+            const qreal cut = rows ? at.top() : at.left();
+            int before = 0;
+            qreal straddle = 0;
+            for (const QRectF &p : panels) {
+                const qreal from = rows ? p.top() : p.left();
+                const qreal to = rows ? p.bottom() : p.right();
+                const qreal centre = (from + to) / 2;
+                const qreal wrongSide = centre < cut ? to - cut : cut - from;
+                straddle = std::max(straddle, std::max<qreal>(0, wrongSide) / std::max<qreal>(to - from, 1e-6));
+                before += centre < cut ? 1 : 0;
+            }
+            if (before > 0 && before < panels.size() && straddle < bestStraddle) {
+                bestCut = cut;
+                bestStraddle = straddle;
+            }
+        }
+        if (bestCut >= 0) {
+            QList<QRectF> first;
+            QList<QRectF> second;
+            for (const QRectF &p : panels) {
+                const bool isBefore = (rows ? p.center().y() : p.center().x()) < bestCut;
+                // Across a row, right to left reading puts the right side first.
+                (isBefore != (!rows && rightToLeft) ? first : second).append(p);
+            }
+            orderInto(first, rightToLeft, !rows, depth + 1, out);
+            orderInto(second, rightToLeft, !rows, depth + 1, out);
+            return;
+        }
+    }
+    // Still no cut: fall back to top to bottom, then across.
     orderInto(panels, rightToLeft, rowsFirst, 99, out);
 }
 } // namespace
@@ -923,6 +1165,7 @@ QList<QRectF> PanelDetector::detect(const QImage &page, bool rightToLeft)
             continue;
         }
         std::vector<Box> parts;
+        if (getenv("TMPFRAMES") && !analysis.findFrames(pieces[i], i).empty()) parts.push_back(pieces[i]); else
         analysis.split(pieces[i], &parts);
         for (const Box &part : parts) {
             analysis.splitOverlaps(part, i, &boxes);

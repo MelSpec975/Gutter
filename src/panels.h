@@ -46,7 +46,7 @@ class Panels : public QObject
 
 public:
     /// Bumped whenever detection changes, so old cached results are redone.
-    static constexpr int DetectorVersion = 3;
+    static constexpr int DetectorVersion = 4;
 
     /// Empty directories mean the default locations.
     explicit Panels(ComicBook *comic, const QString &cacheDir = {}, const QString &dataDir = {}, QObject *parent = nullptr);
