@@ -198,7 +198,8 @@ Keep System Monitor (or `top -p $(pgrep gutter)`) open.
 | 9.3 | Hover over the toolbar buttons. | Each has a tooltip (Previous Page, Next Page, Zoom In, Zoom Out). |
 | 9.4 | Run with `QT_SCALE_FACTOR=2 gutter S/01-basic.cbz` (or on a HiDPI screen). | UI is scaled; pages are sharp. |
 | 9.5 | Run once on Wayland and once on X11 (pick "Plasma (X11)" at login) if you can. | Works on both, including full screen. |
-| 9.6 | Optional: `cmake --install build --prefix ~/.local`, then search for Gutter in the app launcher. | It appears and starts. (The icon may be a generic one for now.) |
+| 9.6 | Optional: `cmake --install build --prefix ~/.local`, then search for Gutter in the app launcher. | It appears with the Gutter icon (a speech bubble split into four coloured panels) and starts. |
+| 9.7 | Start Gutter straight from the build folder (`build/bin/gutter`) and look at the taskbar and the Alt+Tab switcher. | The window shows the Gutter icon, not a generic one, both installed and uninstalled. |
 
 ### A10. Sign-off
 

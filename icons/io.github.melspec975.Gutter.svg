@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+ <defs>
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcfcfc"/><stop offset="1" stop-color="#e3e5e7"/></linearGradient>
+ </defs>
+ <!-- A speech bubble cut into four comic panels. The white cross between them is the gutter. -->
+ <path d="M8 6h32a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H22l-9 8v-8H8a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#000" opacity=".18" transform="translate(0 1.5)"/>
+ <path d="M8 6h32a4 4 0 0 1 4 4v22a4 4 0 0 1-4 4H22l-9 8v-8H8a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="url(#g)"/>
+ <path d="M8.5 9h14.2l-1 10.5H7V10.5A1.5 1.5 0 0 1 8.5 9z" fill="#1d99f3"/>
+ <path d="M25.7 9h13.8a1.5 1.5 0 0 1 1.5 1.5v9H24.7z" fill="#da4453"/>
+ <path d="M7 22.5h14.4l-.9 10.5H8.5A1.5 1.5 0 0 1 7 31.5z" fill="#fdbc4b"/>
+ <path d="M24.4 22.5H41v9a1.5 1.5 0 0 1-1.5 1.5H23.5z" fill="#31363b"/>
+</svg>
