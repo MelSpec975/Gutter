@@ -47,7 +47,10 @@ int main(int argc, char *argv[])
     about.setHomepage(QStringLiteral("https://github.com/MelSpec975/Gutter"));
     about.setBugAddress("https://github.com/MelSpec975/Gutter/issues");
     KAboutData::setApplicationData(about);
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("comic-book"), QIcon::fromTheme(QStringLiteral("application-x-cbz"))));
+    // Prefer the installed icon so themes can restyle it, and fall back to
+    // the copy built into the binary.
+    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("io.github.melspec975.Gutter"),
+                                                 QIcon(QStringLiteral(":/icons/io.github.melspec975.Gutter.svg"))));
 
     QCommandLineParser parser;
     about.setupCommandLine(&parser);

@@ -56,6 +56,15 @@ qt_add_resources(gutter "qml"
         qml/PanelEditor.qml
 )
 
+# Bundle the app icon too, so the window has it even when Gutter runs from
+# the build folder without being installed.
+qt_add_resources(gutter "icons"
+    PREFIX "/icons"
+    BASE "${CMAKE_SOURCE_DIR}/icons"
+    FILES
+        ${CMAKE_SOURCE_DIR}/icons/io.github.melspec975.Gutter.svg
+)
+
 target_link_libraries(gutter PRIVATE
     gutter_core
     Qt6::Qml
