@@ -317,6 +317,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.AlwaysHide
             enabled: Panels.editedPages > 0
             onTriggered: {
+                exportDialog.currentFolder = page.folderOf(Comic.source)
                 exportDialog.selectedFile = page.panelFileFor(Comic.source)
                 exportDialog.open()
             }
@@ -327,7 +328,11 @@ Kirigami.Page {
             tooltip: i18nc("@info:tooltip", "Use panel corrections someone shared for this book")
             displayHint: Kirigami.DisplayHint.AlwaysHide
             enabled: Comic.isOpen
-            onTriggered: importDialog.open()
+            onTriggered: {
+                // Shared panel files are usually kept beside the comic.
+                importDialog.currentFolder = page.folderOf(Comic.source)
+                importDialog.open()
+            }
         },
         Kirigami.Action {
             icon.name: "view-fullscreen"
@@ -412,6 +417,10 @@ Kirigami.Page {
 
     // Panel files (.gut): corrections shared between people with the same
     // book.
+    function folderOf(source) {
+        return String(source).replace(/\/[^/]*$/, "")
+    }
+
     function panelFileFor(source) {
         return String(source).replace(/\.[^./]*$/, "") + ".gut"
     }

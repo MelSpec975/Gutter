@@ -434,7 +434,7 @@ Open `30-panels.cbz` with panel mode on, and correct the panels on page 6
 | --- | --- | --- |
 | E5.1 | Open the toolbar's overflow menu (**⋮**). | **Export Panels…** and **Import Panels…**. Export is greyed out in a book with no corrections. |
 | E5.2 | Choose **Export Panels…**. | A save dialog suggesting `30-panels.gut` next to the comic. Save it: "Saved panels for 1 page." appears at the bottom and fades after a few seconds. |
-| E5.3 | Copy `30-panels.cbz` to another folder under another name, open the copy, and choose **Import Panels…** with the `.gut` file. | "Imported panels for 1 page." Page 6 has your corrected panels. |
+| E5.3 | Copy `30-panels.cbz` to another folder under another name, open the copy, and choose **Import Panels…** with the `.gut` file. The file dialog opens in the folder of the open comic. | "Imported panels for 1 page." Page 6 has your corrected panels. |
 | E5.4 | On the copy, press **E** on page 6 and **Ctrl+Z**. | The import is undone for that page. |
 | E5.5 | Open a different comic and import the same `.gut` file. | A warning that the file was made for a different copy of `30-panels.cbz`, with an **Import Anyway** button. Pressing it imports the panels. |
 | E5.6 | Drag the `.gut` file from your file manager onto the reader window. | Imported, as in E5.3. |
