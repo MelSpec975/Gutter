@@ -92,7 +92,15 @@ Kirigami.ApplicationWindow {
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
-        onEntered: (drag) => drag.accepted = drag.hasUrls && Comic.canOpen(drag.urls[0])
-        onDropped: (drop) => root.openBook(drop.urls[0])
+        // A comic opens; a panel file (.gut) adds its panels to the open one.
+        onEntered: (drag) => drag.accepted = drag.hasUrls
+            && (Comic.canOpen(drag.urls[0]) || (Comic.isOpen && pageStack.currentItem === readerPage && Panels.isPanelFile(drag.urls[0])))
+        onDropped: (drop) => {
+            if (Panels.isPanelFile(drop.urls[0])) {
+                readerPage.importPanels(drop.urls[0], false)
+            } else {
+                root.openBook(drop.urls[0])
+            }
+        }
     }
 }
