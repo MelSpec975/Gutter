@@ -40,7 +40,7 @@ int main(int argc, char *argv[])
 
     KAboutData about(QStringLiteral("gutter"),
                      i18nc("@title", "Gutter"),
-                     QStringLiteral("0.1.0"),
+                     QStringLiteral(GUTTER_VERSION),
                      i18n("A comic book reader for KDE"),
                      KAboutLicense::GPL_V3,
                      i18n("© 2026 The Gutter contributors"));

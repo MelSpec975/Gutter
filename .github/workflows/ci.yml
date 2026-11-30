@@ -23,7 +23,8 @@ jobs:
             cmake g++ ninja-build extra-cmake-modules \
             qt6-base-dev qt6-declarative-dev \
             libkirigami-dev libkf6i18n-dev libkf6coreaddons-dev \
-            libarchive-dev libpoppler-qt6-dev
+            libarchive-dev libpoppler-qt6-dev \
+            appstream desktop-file-utils
 
       - name: Configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON
@@ -33,3 +34,9 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      - name: Check install files
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build
+          desktop-file-validate stage/usr/local/share/applications/io.github.melspec975.Gutter.desktop
+          appstreamcli validate --no-net stage/usr/local/share/metainfo/io.github.melspec975.Gutter.metainfo.xml

@@ -507,6 +507,25 @@ any read book and choose **Mark as Unread**).
 | F5.2 | Open Saga, then delete `New this week/Saga 011.cbz` in your file manager. | "Saga #11" disappears from the open series. Rebuild the samples afterwards to get it back. |
 | F5.3 | Open the Paper Girls folder in the Folders view, then remove the library folder in **Library Folders…**. | The view goes back to an empty library without errors. Add the folder again. |
 
+## Part G: Installing on Arch Linux
+
+Gutter can be installed as a real Arch package, built by `makepkg` from
+`packaging/arch/PKGBUILD`. Do this on your Arch machine, not in the build
+folder you use for development.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| G1 | `sudo pacman -S --needed base-devel git`, then copy `packaging/arch/PKGBUILD` into an empty folder and run `makepkg -si` there. | makepkg clones Gutter from GitHub, builds it, runs the tests (all pass) and asks to install `gutter-git`. Say yes. |
+| G2 | `pacman -Qi gutter-git` | Version like `0.1.0.r33.gabc1234`, and the dependencies listed. |
+| G3 | `pacman -Ql gutter-git` | Exactly four files: `/usr/bin/gutter`, the `.desktop` file, the metainfo `.xml` and the `.svg` icon. |
+| G4 | Open the application launcher and type `comic` or `Gutter`. | Gutter appears with its icon, under **Graphics**. It starts on the library. |
+| G5 | Right-click a `.cbz` in Dolphin and choose **Open With**. | Gutter is listed, with its icon. Choosing it opens the comic. |
+| G6 | With Gutter open, look at the task bar. Then run `gutter --version`. | The task bar shows Gutter's icon, not a generic one. It prints `gutter 0.1.0`. |
+| G7 | Run `appstreamcli get io.github.melspec975.Gutter`. | Shows Gutter's summary, "Read comics panel by panel", read from the installed metainfo file. (Discover may also list it, under Installed, once its cache refreshes.) |
+| G8 | `sudo pacman -R gutter-git` | Gutter is gone from the launcher. Your library and progress in `~/.local/share/gutter` are kept. |
+
+---
+
 ## Part B: Extending the plan for later steps
 
 Add a new section to Part A's pattern for each roadmap step: a short setup,

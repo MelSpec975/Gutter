@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<component type="desktop-application">
+  <id>io.github.melspec975.Gutter</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>Gutter</name>
+  <summary>Read comics panel by panel</summary>
+
+  <developer id="io.github.melspec975">
+    <name>The Gutter contributors</name>
+  </developer>
+
+  <description>
+    <p>
+      Gutter is a comic book reader for the KDE desktop. Its standout feature is
+      frame-by-frame reading: it finds the panels on each page and moves through
+      them one at a time, so comics are comfortable to read on any screen.
+    </p>
+    <p>Features:</p>
+    <ul>
+      <li>Panel-by-panel reading with automatic panel detection, in manga order for right-to-left books</li>
+      <li>Fix panels by hand, and share your fixes with others as a small file</li>
+      <li>Opens CBZ, CBR, CB7 and CBT archives, PDFs and comic EPUBs</li>
+      <li>A library of your comic folders, grouped by series, with read and unread tracking</li>
+      <li>Two-page spreads and a right-to-left manga mode</li>
+      <li>Reopens every book on the page you left it</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.melspec975.Gutter.desktop</launchable>
+  <provides>
+    <binary>gutter</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/MelSpec975/Gutter</url>
+  <url type="bugtracker">https://github.com/MelSpec975/Gutter/issues</url>
+  <url type="vcs-browser">https://github.com/MelSpec975/Gutter</url>
+
+  <categories>
+    <category>Graphics</category>
+    <category>Viewer</category>
+  </categories>
+
+  <keywords>
+    <keyword>comic</keyword>
+    <keyword>manga</keyword>
+    <keyword>cbz</keyword>
+    <keyword>cbr</keyword>
+    <keyword>reader</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <releases>
+    <release version="0.1.0" date="2026-11-30">
+      <description>
+        <p>First release: comic archives, PDFs and EPUBs, a library, and panel-by-panel reading.</p>
+      </description>
+    </release>
+  </releases>
+</component>

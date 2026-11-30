@@ -1,0 +1,6 @@
+# makepkg output
+/gutter/
+/src/
+/pkg/
+*.pkg.tar.*
+*.log
