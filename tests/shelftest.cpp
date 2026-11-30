@@ -102,12 +102,16 @@ private Q_SLOTS:
         QVERIFY(writeComic(path(QStringLiteral("Akira/Akira 02.cbz"))));
         QVERIFY(writeComic(path(QStringLiteral("Paper Girls 001.cbz"))));
         QVERIFY(writeComic(path(QStringLiteral("Maus.cbz"))));
+        // Named with volumes and titles; nothing inside says the series.
+        QVERIFY(writeComic(path(QStringLiteral("Y/Y - THE LAST MAN - VOLUME 02 - CYCLES (2003) (Pudgy-DCP).cbz"))));
+        QVERIFY(writeComic(path(QStringLiteral("Y/Y - THE LAST MAN - VOLUME 10 - WHYS AND WHEREFORES (2008) (Pudgy-DCP).cbz"))));
+        QVERIFY(writeComic(path(QStringLiteral("Y/Y - THE LAST MAN - VOLUME 01 - UNMANNED (2003) (Pudgy-DCP).cbz"))));
 
         m_progress = std::make_unique<ProgressStore>(m_dir.filePath(QStringLiteral("progress.ini")));
         m_library = std::make_unique<Library>(m_progress.get(), m_dir.filePath(QStringLiteral("library.json")));
         m_library->addFolder(QUrl::fromLocalFile(m_root));
         QVERIFY(waitForScan(*m_library));
-        QCOMPARE(m_library->count(), 8);
+        QCOMPARE(m_library->count(), 11);
         m_filter = std::make_unique<LibraryFilter>();
         m_filter->setSourceModel(m_library.get());
     }
@@ -131,15 +135,16 @@ private Q_SLOTS:
         // Saga gathers its issues from both folders; one book of a series
         // stays a book.
         QCOMPARE(titles(shelf),
-                 QStringList({QStringLiteral("[Akira ×2]"), QStringLiteral("Maus"), QStringLiteral("Paper Girls #1"), QStringLiteral("[Saga ×4]")}));
-        QCOMPARE(shelf.bookCount(), 8);
+                 QStringList({QStringLiteral("[Akira ×2]"), QStringLiteral("Maus"), QStringLiteral("Paper Girls #1"), QStringLiteral("[Saga ×4]"),
+                              QStringLiteral("[Y - THE LAST MAN ×3]")}));
+        QCOMPARE(shelf.bookCount(), 11);
         QVERIFY(!shelf.canGoUp());
 
         // Only within a folder, when asked.
         shelf.setGroupAcrossFolders(false);
         QCOMPARE(titles(shelf),
                  QStringList({QStringLiteral("[Akira ×2]"), QStringLiteral("Maus"), QStringLiteral("Paper Girls #1"), QStringLiteral("[Saga ×3]"),
-                              QStringLiteral("saga #11")}));
+                              QStringLiteral("saga #11"), QStringLiteral("[Y - THE LAST MAN ×3]")}));
         shelf.setGroupAcrossFolders(true);
 
         // Opening a series lists its issues in number order.
@@ -156,7 +161,14 @@ private Q_SLOTS:
         shelf.goUp();
         QVERIFY(!shelf.canGoUp());
         QVERIFY(shelf.locationTitle().isEmpty());
-        QCOMPARE(shelf.rowCount(), 4);
+        QCOMPARE(shelf.rowCount(), 5);
+
+        // Volumes named only by their file names, in order, with their titles.
+        shelf.enter(rowOf(shelf, QStringLiteral("Y - THE LAST MAN")));
+        QCOMPARE(titles(shelf),
+                 QStringList({QStringLiteral("Y - THE LAST MAN Vol. 1"), QStringLiteral("Y - THE LAST MAN Vol. 2"), QStringLiteral("Y - THE LAST MAN Vol. 10")}));
+        QCOMPARE(shelf.index(0).data(LibraryShelf::TitleRole).toString(), QStringLiteral("UNMANNED"));
+        shelf.goUp();
     }
 
     void seriesShowsProgress()
@@ -227,7 +239,7 @@ private Q_SLOTS:
         LibraryShelf shelf;
         shelf.setSourceModel(m_filter.get());
         shelf.setView(LibraryShelf::Books);
-        QCOMPARE(shelf.rowCount(), 8);
+        QCOMPARE(shelf.rowCount(), 11);
         QCOMPARE(titles(shelf).first(), QStringLiteral("Akira #1"));
         QVERIFY(!shelf.canGoUp());
     }
@@ -240,7 +252,7 @@ private Q_SLOTS:
         // One library folder: its contents are the top. Sub-folders first.
         QVERIFY(!shelf.canGoUp());
         QCOMPARE(titles(shelf),
-                 QStringList({QStringLiteral("Akira/ (2)"), QStringLiteral("New/ (1)"), QStringLiteral("Saga/ (3)"), QStringLiteral("Maus"),
+                 QStringList({QStringLiteral("Akira/ (2)"), QStringLiteral("New/ (1)"), QStringLiteral("Saga/ (3)"), QStringLiteral("Y/ (3)"), QStringLiteral("Maus"),
                               QStringLiteral("Paper Girls #1")}));
 
         // Inside a folder, series group within it only.
@@ -255,7 +267,7 @@ private Q_SLOTS:
         QCOMPARE(titles(shelf), QStringList{QStringLiteral("[Saga ×3]")});
         shelf.goUp();
         QVERIFY(!shelf.canGoUp());
-        QCOMPARE(shelf.rowCount(), 5);
+        QCOMPARE(shelf.rowCount(), 6);
 
         // A second library folder: the top lists both.
         const QString other = m_dir.filePath(QStringLiteral("more"));
@@ -263,18 +275,18 @@ private Q_SLOTS:
         m_library->addFolder(QUrl::fromLocalFile(other));
         QVERIFY(waitForScan(*m_library));
         // You stay where you were, and can now go up to see both.
-        QCOMPARE(shelf.rowCount(), 5);
+        QCOMPARE(shelf.rowCount(), 6);
         QVERIFY(shelf.canGoUp());
         QCOMPARE(shelf.locationTitle(), QStringLiteral("comics"));
         shelf.goUp();
         QVERIFY(!shelf.canGoUp());
-        QCOMPARE(titles(shelf), QStringList({QStringLiteral("comics/ (8)"), QStringLiteral("more/ (1)")}));
+        QCOMPARE(titles(shelf), QStringList({QStringLiteral("comics/ (11)"), QStringLiteral("more/ (1)")}));
         shelf.enter(0);
-        QCOMPARE(shelf.rowCount(), 5);
+        QCOMPARE(shelf.rowCount(), 6);
         shelf.goUp();
         m_library->removeFolder(other);
         QVERIFY(waitForScan(*m_library));
-        QCOMPARE(titles(shelf).size(), 5);
+        QCOMPARE(titles(shelf).size(), 6);
         QVERIFY(!shelf.canGoUp());
     }
 
@@ -301,7 +313,7 @@ private Q_SLOTS:
         QVERIFY(QFile::remove(path(QStringLiteral("Zot.cbz"))));
         m_library->rescan();
         QVERIFY(waitForScan(*m_library));
-        QCOMPARE(titles(shelf).size(), 8);
+        QCOMPARE(titles(shelf).size(), 11);
     }
 };
 

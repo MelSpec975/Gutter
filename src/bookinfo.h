@@ -44,10 +44,16 @@ BookInfo read(const QString &path);
 
 /**
  * Guesses series and issue number from a file name such as
- * "Saga 012 (2013) (Digital).cbz" -> "Saga", "12". Leaves both empty if the
- * name has no issue number.
+ * "Saga 012 (2013) (Digital).cbz" -> "Saga", "12", and a title when one
+ * follows the number: "Y - The Last Man - Volume 01 - Unmanned.cbr" ->
+ * "Y - The Last Man", "Vol. 1", "Unmanned". Leaves them empty if the name
+ * has no issue number.
  */
-void parseFileName(const QString &fileName, QString *series, QString *number);
+void parseFileName(const QString &fileName, QString *series, QString *number, QString *title = nullptr);
+
+/// Fills in a book's series, number and title from its file name where its
+/// contents didn't give a series.
+void fillFromFileName(BookInfo *info);
 
 /**
  * Orders issue numbers the way readers expect: 1, 1.5, 2, 10, then

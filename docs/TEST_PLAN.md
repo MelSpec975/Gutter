@@ -467,6 +467,7 @@ any read book and choose **Mark as Unread**).
 | F1.6 | Right-click the Saga card and choose **Read Next Issue**. | "Saga #2" opens straight away. |
 | F1.7 | Right-click the Saga card and choose **Mark Series as Read**. | The card fades with a ✓ and its cover goes back to Saga 1. Open it: every issue is marked read. Right-click the card and choose **Mark Series as Unread** to undo. |
 | F1.8 | Right-click the Saga card and choose **Show in Folder**. | Your file manager opens the folder of the next issue to read. |
+| F1.9 | In your own library, find series named with volumes and titles, such as `Y - THE LAST MAN - VOLUME 01 - UNMANNED (2003).cbr` or `theboys_vol1_thenameofthegame.cbz`. | Each is one series card ("Y - THE LAST MAN", "theboys"). Inside, the books read "Y - THE LAST MAN Vol. 1" and so on, in volume order (Vol. 2 before Vol. 10), with the title ("UNMANNED") underneath. This works straight after updating Gutter, without pressing F5. |
 
 ### F2. Search, filter and sort with series
 

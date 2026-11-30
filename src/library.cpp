@@ -87,6 +87,11 @@ void Library::load()
     }
     for (const QJsonValue &value : root.value(QLatin1String("books")).toArray()) {
         BookInfo book = BookInfo::fromJson(value.toObject());
+        if (book.series.isEmpty()) {
+            // Books cached by an older Gutter that read fewer kinds of file
+            // name. Cheap: no file is opened.
+            BookMetadata::fillFromFileName(&book);
+        }
         if (!book.path.isEmpty() && !m_rowOfPath.contains(book.path)) {
             m_rowOfPath.insert(book.path, m_books.size());
             m_books.append(book);
