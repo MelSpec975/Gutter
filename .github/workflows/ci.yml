@@ -37,6 +37,6 @@ jobs:
 
       - name: Check install files
         run: |
-          DESTDIR="$PWD/stage" cmake --install build
-          desktop-file-validate stage/usr/local/share/applications/io.github.melspec975.Gutter.desktop
-          appstreamcli validate --no-net stage/usr/local/share/metainfo/io.github.melspec975.Gutter.metainfo.xml
+          DESTDIR="$PWD/stage" cmake --install build --prefix /usr
+          desktop-file-validate stage/usr/share/applications/io.github.melspec975.Gutter.desktop
+          appstreamcli validate --no-net stage/usr/share/metainfo/io.github.melspec975.Gutter.metainfo.xml
