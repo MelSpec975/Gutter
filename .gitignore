@@ -2,3 +2,5 @@
 *.user
 .cache/
 compile_commands.json
+skills/*.zip
+__pycache__/

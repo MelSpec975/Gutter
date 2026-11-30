@@ -22,7 +22,9 @@ files.
 - **Shareable panel fixes:** export the panels you've corrected as a `.gut`
   file and send it to someone with the same comic. They import it from the
   menu (or drop it on the window) and get your fixes. The file is matched to
-  the comic by its contents, so names and folders don't matter
+  the comic by its contents, so names and folders don't matter. A
+  [Claude skill](skills/README.md) can also make a `.gut` file for a whole
+  comic, checking every page by eye
 - A library of your comic folders, shown as a grid of covers. Gutter scans
   sub-folders too and notices new, changed and removed files while it runs
 - Series, issue number, title and writer read from ComicInfo.xml, PDF and
