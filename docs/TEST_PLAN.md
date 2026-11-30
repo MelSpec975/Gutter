@@ -460,8 +460,8 @@ any read book and choose **Mark as Unread**).
 | # | Do this | Expect |
 | --- | --- | --- |
 | F1.1 | Click **Series** at the left of the library toolbar. | Saga is one card, drawn as a small stack of covers with "6" in its corner badge and "6 issues" underneath. Paper Girls is one card with 3. Maus, the PDF, the EPUB, the manga sample and the two broken files are plain books. The footer still says "15 books". |
-| F1.2 | Click the Saga card. | The toolbar title changes to "Saga", a **Back** button appears, and the 6 issues show in order: #1, #2, #3, #10, #11, Annual 1. "Saga #11" is there even though it's in `New this week`. The footer says "6 books here". |
-| F1.3 | Press **Backspace**. Open Saga again and press **Alt+Left**. Open it again and click **Back**. If your mouse has a back button, try that too. | Each time you're back at the top-level grid. |
+| F1.2 | Click the Saga card. | The toolbar title changes to "Saga", a back arrow appears to its left, and the 6 issues show in order: #1, #2, #3, #10, #11, Annual 1. "Saga #11" is there even though it's in `New this week`. The footer says "6 books here". |
+| F1.3 | Press **Backspace**. Open Saga again and press **Alt+Left**. Open it again and click the back arrow at the top left. If your mouse has a back button, try that too. | Each time you're back at the top-level grid. |
 | F1.4 | Open Saga, use the arrow keys and press **Enter** on "Saga #2". Press **Esc**. | The issue opens in the reader. Esc brings you back inside Saga, not to the top. |
 | F1.5 | Read "Saga #1" to the end (press **End**), press **Esc**, then **Back**. | The Saga card now shows the Saga 2 cover, a progress bar a sixth of the way along, and "1 of 6 read". |
 | F1.6 | Right-click the Saga card and choose **Read Next Issue**. | "Saga #2" opens straight away. |
@@ -483,14 +483,14 @@ any read book and choose **Mark as Unread**).
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| F3.1 | Click **Books**. | Every book on its own, as in Part D. No Back button. |
+| F3.1 | Click **Books**. | Every book on its own, as in Part D. No back arrow. |
 | F3.2 | Open Saga in the Series view, then click **Books**. | The flat grid of all 15 books, not just Saga's. |
 
 ### F4. Folders view
 
 | # | Do this | Expect |
 | --- | --- | --- |
-| F4.1 | Click **Folders**. | Four folder cards in name order: New this week (1 book), One-shots (6 books), Paper Girls (3 books), Saga (5 books). Each has a folder badge with its book count and shows its first book's cover; One-shots shows a working cover, not the broken file's blank one. No Back button: with one library folder, its contents are the top. |
+| F4.1 | Click **Folders**. | Four folder cards in name order: New this week (1 book), One-shots (6 books), Paper Girls (3 books), Saga (5 books). Each has a folder badge with its book count and shows its first book's cover; One-shots shows a working cover, not the broken file's blank one. No back arrow: with one library folder, its contents are the top. |
 | F4.2 | Click **Paper Girls**. | The title is "Paper Girls" and there's one folder card, "2016". Click it: one Paper Girls series card. Click that: the three issues. |
 | F4.3 | Press **Backspace** three times. | Back out of the series, then up to Paper Girls, then to the top. A fourth press does nothing. |
 | F4.4 | Click **Saga**. | One Saga series card with 5 issues: inside a folder, a series only gathers that folder's issues, so #11 isn't here. |

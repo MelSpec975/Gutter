@@ -13,17 +13,36 @@ Kirigami.ScrollablePage {
     signal openBookRequested(url url)
 
     title: Shelf.locationTitle.length > 0 ? Shelf.locationTitle : i18nc("@title", "Library")
+
+    // Inside a series or folder, a back arrow sits left of the title, where
+    // the reader has its own.
+    titleDelegate: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+        Layout.fillWidth: true
+
+        QQC2.ToolButton {
+            visible: Shelf.canGoUp
+            icon.name: "go-previous"
+            text: i18nc("@action:button", "Back")
+            display: QQC2.AbstractButton.IconOnly
+            QQC2.ToolTip.text: i18nc("@info:tooltip", "Back to where you were (Backspace)")
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: page.goUp()
+        }
+
+        Kirigami.Heading {
+            Layout.fillWidth: true
+            Layout.leftMargin: Shelf.canGoUp ? 0 : Kirigami.Units.largeSpacing
+            text: page.title
+            level: 1
+            elide: Text.ElideRight
+            maximumLineCount: 1
+        }
+    }
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.ToolBar
 
     actions: [
-        Kirigami.Action {
-            icon.name: "go-previous"
-            text: i18nc("@action:intoolbar", "Back")
-            tooltip: i18nc("@info:tooltip", "Back to where you were (Backspace)")
-            visible: Shelf.canGoUp
-            displayHint: Kirigami.DisplayHint.KeepVisible
-            onTriggered: page.goUp()
-        },
         Kirigami.Action {
             icon.name: "document-open"
             text: i18nc("@action:intoolbar", "Open File…")
