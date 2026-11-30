@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
@@ -310,6 +311,25 @@ Kirigami.Page {
             onTriggered: page.zoomBy(0.8)
         },
         Kirigami.Action {
+            icon.name: "document-export"
+            text: i18nc("@action:inmenu", "Export Panels…")
+            tooltip: i18nc("@info:tooltip", "Save your panel corrections for this book to a file you can share")
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            enabled: Panels.editedPages > 0
+            onTriggered: {
+                exportDialog.selectedFile = page.panelFileFor(Comic.source)
+                exportDialog.open()
+            }
+        },
+        Kirigami.Action {
+            icon.name: "document-import"
+            text: i18nc("@action:inmenu", "Import Panels…")
+            tooltip: i18nc("@info:tooltip", "Use panel corrections someone shared for this book")
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            enabled: Comic.isOpen
+            onTriggered: importDialog.open()
+        },
+        Kirigami.Action {
             icon.name: "view-fullscreen"
             text: i18nc("@action:intoolbar", "Full Screen")
             displayHint: Kirigami.DisplayHint.AlwaysHide
@@ -388,6 +408,90 @@ Kirigami.Page {
         text: Comic.errorString
         visible: text.length > 0
         showCloseButton: true
+    }
+
+    // Panel files (.gut): corrections shared between people with the same
+    // book.
+    function panelFileFor(source) {
+        return String(source).replace(/\.[^./]*$/, "") + ".gut"
+    }
+
+    function importPanels(url, anyway) {
+        const result = Panels.importPanels(url, anyway)
+        if (result === Panels.Imported) {
+            Panels.enabled = true
+            showPanelMessage(Kirigami.MessageType.Positive,
+                             i18ncp("@info", "Imported panels for %1 page.", "Imported panels for %1 pages.", Panels.lastImportCount()))
+        } else if (result === Panels.OtherBook) {
+            showPanelMessage(Kirigami.MessageType.Warning, Panels.lastError(), url)
+        } else {
+            showPanelMessage(Kirigami.MessageType.Error, Panels.lastError())
+        }
+    }
+
+    function showPanelMessage(type, text, retryUrl) {
+        panelMessage.type = type
+        panelMessage.text = text
+        panelMessage.retryUrl = retryUrl ?? ""
+        panelMessage.visible = true
+        // Good news goes away on its own.
+        if (type === Kirigami.MessageType.Positive) {
+            panelMessageTimer.restart()
+        } else {
+            panelMessageTimer.stop()
+        }
+    }
+
+    FileDialog {
+        id: exportDialog
+        title: i18nc("@title:window", "Export Panels")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "gut"
+        nameFilters: [i18n("Gutter panel files (*.gut)")]
+        onAccepted: {
+            if (Panels.exportPanels(selectedFile)) {
+                page.showPanelMessage(Kirigami.MessageType.Positive,
+                                      i18ncp("@info", "Saved panels for %1 page.", "Saved panels for %1 pages.", Panels.editedPages))
+            } else {
+                page.showPanelMessage(Kirigami.MessageType.Error, Panels.lastError())
+            }
+        }
+    }
+
+    FileDialog {
+        id: importDialog
+        title: i18nc("@title:window", "Import Panels")
+        fileMode: FileDialog.OpenFile
+        nameFilters: [i18n("Gutter panel files (*.gut)"), i18n("All files (*)")]
+        onAccepted: page.importPanels(selectedFile, false)
+    }
+
+    Kirigami.InlineMessage {
+        id: panelMessage
+        // A file made for another copy of the book can be used anyway.
+        property url retryUrl
+        anchors {
+            bottom: parent.bottom
+            left: parent.left
+            right: parent.right
+            margins: Kirigami.Units.smallSpacing
+        }
+        z: 2
+        visible: false
+        showCloseButton: true
+        actions: [
+            Kirigami.Action {
+                visible: String(panelMessage.retryUrl).length > 0
+                text: i18nc("@action:button", "Import Anyway")
+                icon.name: "document-import"
+                onTriggered: page.importPanels(panelMessage.retryUrl, true)
+            }
+        ]
+        Timer {
+            id: panelMessageTimer
+            interval: 5000
+            onTriggered: panelMessage.visible = false
+        }
     }
 
     Kirigami.PlaceholderMessage {

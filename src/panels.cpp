@@ -17,10 +17,14 @@
 #include <QStandardPaths>
 #include <QtConcurrent>
 
+#include <cmath>
+
 namespace
 {
 // Corrections use their own format version, independent of the detector's.
 constexpr int EditsVersion = 1;
+
+const QLatin1String PanelFileFormat("gutter-panels");
 
 // How many pages past the current one are analysed in advance.
 constexpr int DetectAhead = 2;
@@ -31,6 +35,19 @@ constexpr int DetectHeight = 1000;
 QRectF normalised(QRectF rect)
 {
     return rect.normalized().intersected(QRectF(0, 0, 1, 1));
+}
+
+QJsonArray toJson(const QList<QRectF> &rects)
+{
+    // Four decimals is a tenth of a pixel on a 1,000-pixel page.
+    auto round = [](qreal v) {
+        return std::round(v * 10000) / 10000;
+    };
+    QJsonArray list;
+    for (const QRectF &rect : rects) {
+        list.append(QJsonArray{round(rect.x()), round(rect.y()), round(rect.width()), round(rect.height())});
+    }
+    return list;
 }
 } // namespace
 
@@ -173,6 +190,11 @@ bool Panels::atEnd() const
     return m_comic->atEnd() && (!m_enabled || m_current >= count() - 1);
 }
 
+int Panels::editedPages() const
+{
+    return m_edited.size();
+}
+
 QString Panels::cacheFile() const
 {
     return m_bookKey.isEmpty() ? QString() : m_cacheDir + QLatin1Char('/') + m_bookKey + QStringLiteral(".json");
@@ -288,6 +310,144 @@ void Panels::undo()
     Q_EMIT changed();
 }
 
+QString Panels::contentHash()
+{
+    if (m_contentHash.isEmpty() && m_comic->isOpen()) {
+        QFile file(m_comic->filePath());
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (file.open(QIODevice::ReadOnly) && hash.addData(&file)) {
+            m_contentHash = QString::fromLatin1(hash.result().toHex());
+        }
+    }
+    return m_contentHash;
+}
+
+bool Panels::exportPanels(const QUrl &url)
+{
+    m_lastError.clear();
+    const QString fileName = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    if (!m_comic->isOpen() || m_edited.isEmpty()) {
+        m_lastError = tr("This book has no corrected panels to export.");
+        return false;
+    }
+    const QString hash = contentHash();
+    if (hash.isEmpty()) {
+        m_lastError = tr("Could not read %1.").arg(QFileInfo(m_comic->filePath()).fileName());
+        return false;
+    }
+    QJsonObject pages;
+    for (auto it = m_edited.cbegin(); it != m_edited.cend(); ++it) {
+        pages.insert(QString::number(it.key() + 1), toJson(it.value()));
+    }
+    const QJsonObject book{
+        {QStringLiteral("name"), QFileInfo(m_comic->filePath()).fileName()},
+        {QStringLiteral("size"), m_fileSize},
+        {QStringLiteral("sha256"), hash},
+        {QStringLiteral("pages"), m_comic->pageCount()},
+    };
+    const QJsonObject root{
+        {QStringLiteral("format"), PanelFileFormat},
+        {QStringLiteral("version"), PanelFileVersion},
+        {QStringLiteral("book"), book},
+        {QStringLiteral("pages"), pages},
+    };
+    QSaveFile file(fileName);
+    if (!file.open(QIODevice::WriteOnly) || file.write(QJsonDocument(root).toJson(QJsonDocument::Indented)) < 0 || !file.commit()) {
+        m_lastError = tr("Could not save %1: %2").arg(QFileInfo(fileName).fileName(), file.errorString());
+        return false;
+    }
+    return true;
+}
+
+Panels::ImportResult Panels::importPanels(const QUrl &url, bool anyway)
+{
+    m_lastError.clear();
+    m_lastImportCount = 0;
+    const QString fileName = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    const QString shown = QFileInfo(fileName).fileName();
+    QFile file(fileName);
+    if (!m_comic->isOpen()) {
+        m_lastError = tr("Open the book the panels are for first.");
+        return Unreadable;
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        m_lastError = tr("Could not open %1: %2").arg(shown, file.errorString());
+        return Unreadable;
+    }
+    const QJsonObject root = QJsonDocument::fromJson(file.read(16 * 1024 * 1024)).object();
+    if (root.value(QLatin1String("format")).toString() != PanelFileFormat) {
+        m_lastError = tr("%1 is not a Gutter panel file.").arg(shown);
+        return Unreadable;
+    }
+    if (root.value(QLatin1String("version")).toInt() > PanelFileVersion) {
+        m_lastError = tr("%1 was made by a newer version of Gutter.").arg(shown);
+        return Unreadable;
+    }
+    const QJsonObject book = root.value(QLatin1String("book")).toObject();
+    if (!anyway) {
+        const bool sameSize = book.value(QLatin1String("size")).toInteger() == m_fileSize;
+        if (!sameSize || book.value(QLatin1String("sha256")).toString().compare(contentHash(), Qt::CaseInsensitive) != 0) {
+            m_lastError = tr("%1 was made for a different copy of “%2”, so its panels may not line up with this one.")
+                              .arg(shown, book.value(QLatin1String("name")).toString());
+            return OtherBook;
+        }
+    }
+
+    QHash<int, QList<QRectF>> imported;
+    const QJsonObject pages = root.value(QLatin1String("pages")).toObject();
+    for (auto it = pages.begin(); it != pages.end(); ++it) {
+        bool ok = false;
+        const int page = it.key().toInt(&ok) - 1;
+        if (!ok || page < 0 || page >= m_comic->pageCount() || !it.value().isArray()) {
+            continue;
+        }
+        QList<QRectF> rects;
+        for (const QJsonValue &value : it.value().toArray()) {
+            const QJsonArray r = value.toArray();
+            if (r.size() != 4) {
+                continue;
+            }
+            const QRectF rect = normalised(QRectF(r[0].toDouble(), r[1].toDouble(), r[2].toDouble(), r[3].toDouble()));
+            if (rect.width() > 0 && rect.height() > 0) {
+                rects.append(rect);
+            }
+        }
+        imported.insert(page, rects);
+    }
+    if (imported.isEmpty()) {
+        m_lastError = tr("%1 has no panels for this book's pages.").arg(shown);
+        return Unreadable;
+    }
+
+    for (auto it = imported.cbegin(); it != imported.cend(); ++it) {
+        m_undo.append({it.key(), m_edited.contains(it.key()) ? std::optional(m_edited.value(it.key())) : std::nullopt});
+        m_edited.insert(it.key(), it.value());
+    }
+    m_lastImportCount = imported.size();
+    saveEdits();
+    if (m_enabled && imported.contains(m_page)) {
+        m_current = imported.value(m_page).isEmpty() ? -1 : 0;
+    }
+    Q_EMIT changed();
+    return Imported;
+}
+
+bool Panels::isPanelFile(const QUrl &url) const
+{
+    const QString fileName = url.isLocalFile() ? url.toLocalFile() : url.toString();
+    return fileName.endsWith(QLatin1String(".gut"), Qt::CaseInsensitive);
+}
+
+QString Panels::lastError() const
+{
+    return m_lastError;
+}
+
+int Panels::lastImportCount() const
+{
+    return m_lastImportCount;
+}
+
 void Panels::bookLoaded()
 {
     ++m_generation;
@@ -296,6 +456,7 @@ void Panels::bookLoaded()
     m_running.clear();
     m_undo.clear();
     m_pool.clear();
+    m_contentHash.clear();
 
     const QFileInfo info(m_comic->filePath());
     const QString canonical = info.canonicalFilePath().isEmpty() ? info.absoluteFilePath() : info.canonicalFilePath();
@@ -446,15 +607,7 @@ void Panels::writeFile(const QString &fileName, int version, const QHash<int, QL
     }
     QJsonObject list;
     for (auto it = pages.begin(); it != pages.end(); ++it) {
-        QJsonArray rects;
-        for (const QRectF &rect : it.value()) {
-            // Four decimals is a tenth of a pixel on a 1,000-pixel page.
-            auto round = [](qreal v) {
-                return std::round(v * 10000) / 10000;
-            };
-            rects.append(QJsonArray{round(rect.x()), round(rect.y()), round(rect.width()), round(rect.height())});
-        }
-        list.insert(QString::number(it.key()), rects);
+        list.insert(QString::number(it.key()), toJson(it.value()));
     }
     const QJsonObject root{
         {QStringLiteral("version"), version},

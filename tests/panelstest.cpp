@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <QBuffer>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QPainter>
 #include <QRandomGenerator>
@@ -442,6 +443,56 @@ private Q_SLOTS:
         QVERIFY(!panels.edited());
         QCOMPARE(panels.count(), 6);
         QVERIFY(!QFile::exists(panels.editsFile())); // nothing left to keep
+    }
+
+    void correctionsAreSharedAsFiles()
+    {
+        const QList<QRectF> mine = {{0.1, 0.1, 0.8, 0.3}, {0.1, 0.5, 0.8, 0.4}};
+        const QUrl shared = QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("book.gut")));
+        {
+            ComicBook comic;
+            QVERIFY(comic.open(QUrl::fromLocalFile(m_book)));
+            Panels panels(&comic, cacheDir(), m_dir.filePath(QStringLiteral("mine")));
+            QVERIFY(!panels.exportPanels(shared)); // nothing corrected yet
+            QVERIFY(!panels.lastError().isEmpty());
+            comic.setCurrentPage(1);
+            panels.setPanels(mine);
+            QCOMPARE(panels.editedPages(), 1);
+            QVERIFY2(panels.exportPanels(shared), qPrintable(panels.lastError()));
+        }
+
+        // Someone else's copy: same contents, another name and place.
+        QDir().mkpath(m_dir.filePath(QStringLiteral("theirs")));
+        const QString copy = m_dir.filePath(QStringLiteral("theirs/Renamed.cbz"));
+        QVERIFY(QFile::copy(m_book, copy));
+        ComicBook comic;
+        QVERIFY(comic.open(QUrl::fromLocalFile(copy)));
+        Panels panels(&comic, cacheDir(), m_dir.filePath(QStringLiteral("theirs-data")));
+        panels.setEnabled(true);
+        QVERIFY(panels.isPanelFile(shared));
+        QCOMPARE(panels.importPanels(shared), Panels::Imported);
+        QCOMPARE(panels.lastImportCount(), 1);
+        QCOMPARE(panels.panelsFor(1).value_or(QList<QRectF>()), mine);
+        QVERIFY(QFile::exists(panels.editsFile())); // kept like their own corrections
+        panels.undo();
+        QVERIFY(!panels.panelsFor(1).has_value() || panels.panelsFor(1).value() != mine);
+
+        // A different book is refused unless asked.
+        const QString other = m_dir.filePath(QStringLiteral("theirs/Other.cbz"));
+        QVERIFY(writeArchive(other, ARCHIVE_FORMAT_ZIP, {{QStringLiteral("1.png"), png(drawPage(Classic))}, {QStringLiteral("2.png"), png(drawPage(Classic))}}));
+        QVERIFY(comic.open(QUrl::fromLocalFile(other)));
+        QCOMPARE(panels.importPanels(shared), Panels::OtherBook);
+        QVERIFY(panels.lastError().contains(QStringLiteral("book.cbz")));
+        QCOMPARE(panels.importPanels(shared, true), Panels::Imported);
+        QCOMPARE(panels.panelsFor(1).value_or(QList<QRectF>()), mine);
+
+        // Anything else isn't a panel file.
+        QFile junk(m_dir.filePath(QStringLiteral("junk.gut")));
+        QVERIFY(junk.open(QIODevice::WriteOnly));
+        junk.write("{\"pages\": {}}");
+        junk.close();
+        QCOMPARE(panels.importPanels(QUrl::fromLocalFile(junk.fileName())), Panels::Unreadable);
+        QCOMPARE(panels.importPanels(QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("missing.gut")))), Panels::Unreadable);
     }
 
 private:

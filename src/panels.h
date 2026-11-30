@@ -7,6 +7,7 @@
 #include <QRectF>
 #include <QSet>
 #include <QThreadPool>
+#include <QUrl>
 #include <QVariantList>
 
 #include <optional>
@@ -27,6 +28,16 @@ class ComicBook;
  * Detected panels: ~/.cache/gutter/panels/<hash>.json
  * Corrections:     ~/.local/share/gutter/panels/<hash>.json
  * Both are thrown away if the book's file changes.
+ *
+ * Corrections can be shared as a .gut file (JSON), which names the book by
+ * a hash of its contents so it matches the same file on another computer,
+ * wherever it is kept and whatever it is called:
+ *
+ *   {"format": "gutter-panels", "version": 1,
+ *    "book": {"name": "...", "size": 1234, "sha256": "...", "pages": 24},
+ *    "pages": {"3": [[x, y, w, h], ...], ...}}
+ *
+ * Page numbers in the file count from 1.
  */
 class Panels : public QObject
 {
@@ -43,8 +54,21 @@ class Panels : public QObject
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     Q_PROPERTY(bool atStart READ atStart NOTIFY changed)
     Q_PROPERTY(bool atEnd READ atEnd NOTIFY changed)
+    /// Number of pages in the book with corrections, which is what exports.
+    Q_PROPERTY(int editedPages READ editedPages NOTIFY changed)
 
 public:
+    enum ImportResult {
+        Imported,
+        /// The file is for a different book (or another copy of it).
+        OtherBook,
+        /// Not a panel file, or it couldn't be read.
+        Unreadable,
+    };
+    Q_ENUM(ImportResult)
+
+    static constexpr int PanelFileVersion = 1;
+
     /// Bumped whenever detection changes, so old cached results are redone.
     static constexpr int DetectorVersion = 5;
 
@@ -76,6 +100,7 @@ public:
     bool canUndo() const;
     bool atStart() const;
     bool atEnd() const;
+    int editedPages() const;
 
     /// Panels of @p page in reading order, if known yet.
     std::optional<QList<QRectF>> panelsFor(int page) const;
@@ -96,6 +121,25 @@ public:
     /// Drops the current page's corrections and goes back to detection.
     Q_INVOKABLE void resetPanels();
     Q_INVOKABLE void undo();
+
+    /// Writes this book's corrections to a .gut file. Returns false (see
+    /// lastError) if there are none or the file can't be written.
+    Q_INVOKABLE bool exportPanels(const QUrl &file);
+    /// Reads corrections from a .gut file, replacing the ones for the pages
+    /// it covers; each page can be undone. A file made for another book is
+    /// refused unless @p anyway. The book's name and how many pages were
+    /// read are in lastImport afterwards.
+    Q_INVOKABLE Panels::ImportResult importPanels(const QUrl &file, bool anyway = false);
+    /// True for files that look like .gut panel files.
+    Q_INVOKABLE bool isPanelFile(const QUrl &file) const;
+
+    /// Why the last export or import failed, ready to show.
+    Q_INVOKABLE QString lastError() const;
+    /// Pages read by the last import.
+    Q_INVOKABLE int lastImportCount() const;
+    /// SHA-256 of the book's file, as hex; worked out the first time it's
+    /// needed.
+    QString contentHash();
 
 Q_SIGNALS:
     void enabledChanged();
@@ -135,6 +179,9 @@ private:
     QHash<int, QList<QRectF>> m_edited;
     QSet<int> m_running;
     QList<Undo> m_undo;
+    QString m_contentHash;
+    QString m_lastError;
+    int m_lastImportCount = 0;
 
     int m_page = -1;
     int m_current = -1;

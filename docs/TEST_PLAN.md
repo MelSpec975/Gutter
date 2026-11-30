@@ -425,6 +425,21 @@ manga, borderless art, pages with panels that overlap, and scanned pages.
 | E4.4 | Look in `~/.cache/gutter/panels/` and `~/.local/share/gutter/panels/`. | One file per book you've read in panel mode, and one per book you've corrected. Deleting the cache folder just means panels are found again. |
 | E4.5 | Open a PDF in panel mode and zoom into a small panel. | Text stays sharp once the zoom settles. |
 
+### E5. Sharing panel fixes (.gut files)
+
+Open `30-panels.cbz` with panel mode on, and correct the panels on page 6
+(E3 leaves it that way).
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| E5.1 | Open the toolbar's overflow menu (**⋮**). | **Export Panels…** and **Import Panels…**. Export is greyed out in a book with no corrections. |
+| E5.2 | Choose **Export Panels…**. | A save dialog suggesting `30-panels.gut` next to the comic. Save it: "Saved panels for 1 page." appears at the bottom and fades after a few seconds. |
+| E5.3 | Copy `30-panels.cbz` to another folder under another name, open the copy, and choose **Import Panels…** with the `.gut` file. | "Imported panels for 1 page." Page 6 has your corrected panels. |
+| E5.4 | On the copy, press **E** on page 6 and **Ctrl+Z**. | The import is undone for that page. |
+| E5.5 | Open a different comic and import the same `.gut` file. | A warning that the file was made for a different copy of `30-panels.cbz`, with an **Import Anyway** button. Pressing it imports the panels. |
+| E5.6 | Drag the `.gut` file from your file manager onto the reader window. | Imported, as in E5.3. |
+| E5.7 | Import a file that isn't a panel file (rename any text file to `.gut`). | "… is not a Gutter panel file." Nothing changes. |
+
 ---
 
 ## Part B: Extending the plan for later steps
@@ -482,6 +497,9 @@ order.
   last panel, the zoom animation is smooth, and a key to show the whole page.
 - **Manual correction:** add, delete, resize and re-order panels; undo; the fix
   survives a restart.
+- **Sharing:** a `.gut` export imports on another copy of the same file (other
+  name, other folder, other computer) and is refused, with an override, on a
+  different file.
 - **Cache:** the second open of a book is instant; the cache is cleared or
   redone when the file changes; deleting the cache folder doesn't break
   anything.
