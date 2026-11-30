@@ -22,6 +22,10 @@ add_library(gutter_core STATIC
     libraryfilter.h
     pageimageprovider.cpp
     pageimageprovider.h
+    paneldetector.cpp
+    paneldetector.h
+    panels.cpp
+    panels.h
     pagesource.cpp
     pagesource.h
     pdfsource.cpp
@@ -49,6 +53,7 @@ qt_add_resources(gutter "qml"
         qml/LibraryPage.qml
         qml/BookCard.qml
         qml/FoldersDialog.qml
+        qml/PanelEditor.qml
 )
 
 target_link_libraries(gutter PRIVATE

@@ -353,6 +353,59 @@ cp "$OUT/08-garbage.cbz" "$L/One-shots/"
 echo 'not a comic' > "$L/One-shots/readme.txt"
 made 29-library/ "folder for the library: $(find "$L" -type f ! -name '*.txt' | wc -l) books"
 
+# panels <file> <gutter> <border> <panel>...: draws a 800x1200 page of
+# panels, each given as "x,y,w,h,label,fill". The label is the panel's
+# number in reading order, so you can check the order at a glance.
+panels() {
+    local file="$1" gutter="$2" border="$3"
+    shift 3
+    local args=(-size 800x1200 "xc:$gutter" -strokewidth 6 -pointsize 110)
+    local spec x y w h label fill
+    for spec in "$@"; do
+        IFS=, read -r x y w h label fill <<<"$spec"
+        args+=(-fill "$fill" -stroke "$border" -draw "rectangle $x,$y $((x + w)),$((y + h))")
+        args+=(-fill '#222' -stroke none -annotate "+$((x + w / 2 - 30))+$((y + h / 2 + 40))" "$label")
+    done
+    "${IM[@]}" "${args[@]}" "$file"
+}
+
+# 30 Panel layouts for frame-by-frame reading. Numbers show the expected order.
+d=$(fresh panels)
+panels "$d/01.png" white black \
+    40,40,720,330,1,'#b8c8e8' 40,410,340,330,2,'#e8c8b8' 420,410,340,330,3,'#c8e8b8' \
+    40,780,213,380,4,'#e8e0b0' 293,780,213,380,5,'#d8b8e8' 546,780,214,380,6,'#b8e0e0'
+panels "$d/02.png" white black \
+    40,40,330,1120,1,'#b8c8e8' 410,40,350,540,2,'#e8c8b8' 410,620,350,540,3,'#c8e8b8'
+panels "$d/03.png" white black 40,40,720,540,1,'#b8c8e8' 40,620,720,540,2,'#e8c8b8'
+# A speech balloon crossing the gutter between the two panels.
+"${IM[@]}" "$d/03.png" -fill white -stroke black -strokewidth 5 -draw "ellipse 300,600 120,90 0,360" \
+    -fill '#222' -stroke none -pointsize 40 -annotate +215+615 'Balloon!' "$d/03.png"
+panels "$d/04.png" black white \
+    40,40,340,540,1,'#606878' 420,40,340,540,2,'#786860' 40,620,340,540,3,'#687860' 420,620,340,540,4,'#706078'
+panels "$d/05.png" white black 30,30,740,1140,'Splash','#b8c8e8'
+panels "$d/06.png" '#f6f1e6' '#333' \
+    40,40,460,360,1,white 540,40,220,360,2,white \
+    40,440,220,320,3,white 300,440,460,320,4,white \
+    40,800,720,360,5,white
+# Panels drawn over each other, with no gaps: one running off the top and
+# left of the page, an inset over its right side, one over its bottom edge,
+# and one butting up against it.
+panels "$d/07.png" white black \
+    0,0,616,570,1,'#b8c8e8' 464,114,304,396,2,'#e8c8b8' 40,546,320,372,3,'#c8e8b8' 400,570,360,600,4,'#e8e0b0'
+zipdir "$d" "$OUT/30-panels.cbz"
+made 30-panels.cbz "7 panel layouts, numbered in reading order"
+
+# 31 The same grid as a manga: ComicInfo.xml says right to left.
+d=$(fresh panelsmanga)
+panels "$d/01.png" white black \
+    40,40,720,330,1,'#b8c8e8' 40,410,340,330,3,'#e8c8b8' 420,410,340,330,2,'#c8e8b8' \
+    40,780,213,380,6,'#e8e0b0' 293,780,213,380,5,'#d8b8e8' 546,780,214,380,4,'#b8e0e0'
+panels "$d/02.png" white black \
+    430,40,330,1120,1,'#b8c8e8' 40,40,350,540,2,'#e8c8b8' 40,620,350,540,3,'#c8e8b8'
+printf '<?xml version="1.0"?><ComicInfo><Manga>YesAndRightToLeft</Manga></ComicInfo>' > "$d/ComicInfo.xml"
+zipdir "$d" "$OUT/31-panels-manga.cbz"
+made 31-panels-manga.cbz "manga panel order (right to left)"
+
 # 21 Big book (optional).
 if [ "$BIG" -eq 1 ]; then
     d=$(fresh big)

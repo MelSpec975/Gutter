@@ -2,16 +2,23 @@
 
 A comic book reader for the KDE desktop, built with Qt 6 and Kirigami.
 
-Gutter is named after the space between comic panels. Its long-term goal is
-frame-by-frame reading: detecting the panels on each page and moving through
-them one at a time, the way Kindle's Panel View does, but for your own CBZ and
-CBR files.
+Gutter is named after the space between comic panels. Its standout feature is
+frame-by-frame reading: it finds the panels on each page and moves through
+them one at a time, the way Kindle's Panel View does, but for your own comic
+files.
 
-> **Status:** early development. Gutter reads comic archives, PDFs and comic
-> EPUBs and keeps them in a library today. See the [roadmap](#roadmap) for what's coming.
+> **Status:** early development. All four steps of the [roadmap](#roadmap)
+> are in place: comic archives, PDFs and EPUBs, a library, and panel-by-panel
+> reading. See the [roadmap](#roadmap) for what's coming.
 
 ## Features
 
+- **Panel-by-panel reading:** press **P** and Gutter zooms to each panel in
+  turn, gliding from one to the next and fading out the rest of the page.
+  Panels are found automatically (in manga order for right-to-left books),
+  a page or two ahead of you, and remembered so each book is only analysed
+  once. When it gets a page wrong, press **E** to fix the panels by hand:
+  add, delete, move, resize and reorder them, with undo
 - A library of your comic folders, shown as a grid of covers. Gutter scans
   sub-folders too and notices new, changed and removed files while it runs
 - Series, issue number, title and writer read from ComicInfo.xml, PDF and
@@ -50,7 +57,18 @@ CBR files.
 | D | Two-page spreads on / off |
 | M | Right-to-left (manga) on / off |
 | Ctrl+O | Open a comic |
+| P | Panel-by-panel reading on / off |
 | Esc | Back to the library (leaves full screen first) |
+
+In panel mode, the page-turning keys and clicks move between panels, and:
+
+| Key | Action |
+| --- | --- |
+| Z | Show the whole page / back to the panel |
+| E | Edit this page's panels |
+| Delete | Delete the selected panel (while editing) |
+| [ / ] | Read the selected panel earlier / later (while editing) |
+| Ctrl+Z | Undo a panel change |
 
 In the library:
 
@@ -64,8 +82,9 @@ In the library:
 You can also click the left or right third of the page to turn it.
 
 Gutter keeps your place in each book in `~/.local/share/gutter/progress.ini`,
-the library in `~/.local/share/gutter/library.json`, cover thumbnails in
-`~/.cache/gutter/covers/`, and its settings in `~/.config/gutter/gutter.ini`.
+the library in `~/.local/share/gutter/library.json`, panels you've corrected in
+`~/.local/share/gutter/panels/`, cover thumbnails and detected panels in
+`~/.cache/gutter/`, and its settings in `~/.config/gutter/gutter.ini`.
 
 ## Roadmap
 
@@ -75,7 +94,7 @@ the library in `~/.local/share/gutter/library.json`, cover thumbnails in
 3. **Library:** scan folders, cover grid, series and issue metadata from
    ComicInfo.xml, read/unread tracking ✅
 4. **Frame-by-frame reading:** automatic panel detection, smooth panel-to-panel
-   navigation, manual correction, and cached results per book
+   navigation, manual correction, and cached results per book ✅
 
 ## Building
 

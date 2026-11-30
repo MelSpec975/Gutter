@@ -24,6 +24,70 @@ Kirigami.Page {
     readonly property real minZoom: 0.1
     readonly property real maxZoom: 8.0
 
+    // Panel reading. The view fits the current panel, and glides from one
+    // panel to the next by animating the panel's rectangle (in page
+    // fractions); the zoom and position follow from it.
+    readonly property bool panelMode: Panels.enabled && Comic.isOpen
+    property bool editingPanels: false
+    property real shownX: 0
+    property real shownY: 0
+    property real shownW: 1
+    property real shownH: 1
+    property bool animatePanels: false
+    property int shownPanelPage: -1
+    readonly property rect panelRect: Qt.rect(shownX, shownY, shownW, shownH)
+    readonly property real panelMargin: Kirigami.Units.largeSpacing
+    readonly property real panelScale: {
+        const w = panelRect.width * spreadWidth
+        const h = panelRect.height * spreadHeight
+        if (w <= 0 || h <= 0 || flick.width <= 0 || flick.height <= 0) {
+            return 1
+        }
+        return Math.max(minZoom, Math.min(maxZoom, (flick.width - 2 * panelMargin) / w, (flick.height - 2 * panelMargin) / h))
+    }
+    // Where the page goes so the panel sits in the middle of the view.
+    readonly property real panelX: flick.width / 2 - (panelRect.x + panelRect.width / 2) * spreadWidth * panelScale
+    readonly property real panelY: flick.height / 2 - (panelRect.y + panelRect.height / 2) * spreadHeight * panelScale
+
+    function updatePanelRect() {
+        const r = Panels.currentRect
+        // Glide between panels on the same page; jump to a new page.
+        animatePanels = Panels.page === shownPanelPage
+        shownPanelPage = Panels.page
+        shownX = r.x
+        shownY = r.y
+        shownW = r.width
+        shownH = r.height
+    }
+
+    Behavior on shownX { enabled: page.animatePanels; NumberAnimation { duration: Kirigami.Units.longDuration * 1.5; easing.type: Easing.InOutCubic } }
+    Behavior on shownY { enabled: page.animatePanels; NumberAnimation { duration: Kirigami.Units.longDuration * 1.5; easing.type: Easing.InOutCubic } }
+    Behavior on shownW { enabled: page.animatePanels; NumberAnimation { duration: Kirigami.Units.longDuration * 1.5; easing.type: Easing.InOutCubic } }
+    Behavior on shownH { enabled: page.animatePanels; NumberAnimation { duration: Kirigami.Units.longDuration * 1.5; easing.type: Easing.InOutCubic } }
+
+    Connections {
+        target: Panels
+        function onChanged() { page.updatePanelRect() }
+        function onEnabledChanged() {
+            if (!Panels.enabled) {
+                page.editingPanels = false
+            }
+        }
+    }
+    Component.onCompleted: updatePanelRect()
+
+    // While editing, the whole page is shown so every panel can be seen.
+    onEditingPanelsChanged: Panels.wholePage = editingPanels
+    Connections {
+        target: Comic
+        function onCurrentPageChanged() {
+            if (page.editingPanels) {
+                Panels.wholePage = true
+            }
+        }
+        function onLoaded() { page.editingPanels = false }
+    }
+
     // Pages on screen, left to right. In right-to-left mode the first page
     // in reading order goes on the right.
     readonly property var screenPages: Comic.rightToLeft ? Comic.visiblePages.slice().reverse() : Comic.visiblePages
@@ -52,6 +116,9 @@ Kirigami.Page {
         if (sw <= 0 || sh <= 0 || flick.width <= 0 || flick.height <= 0) {
             return 1
         }
+        if (panelMode) {
+            return panelScale
+        }
         switch (fitMode) {
         case "width": return flick.width / sw
         case "height": return flick.height / sh
@@ -70,12 +137,21 @@ Kirigami.Page {
         onTriggered: page.renderScale = page.displayScale
     }
 
+    // Next and previous step through panels in panel mode, and pages
+    // otherwise. While editing panels they always turn the page.
+    function goNext() {
+        editingPanels ? Comic.nextPage() : Panels.next()
+    }
+    function goPrevious() {
+        editingPanels ? Comic.previousPage() : Panels.previous()
+    }
+
     // Left and right on screen mean previous and next, swapped for manga.
     function goLeft() {
-        Comic.rightToLeft ? Comic.nextPage() : Comic.previousPage()
+        Comic.rightToLeft ? goNext() : goPrevious()
     }
     function goRight() {
-        Comic.rightToLeft ? Comic.previousPage() : Comic.nextPage()
+        Comic.rightToLeft ? goPrevious() : goNext()
     }
 
     // Zooms around the middle of the view, so what you're looking at stays put.
@@ -94,7 +170,9 @@ Kirigami.Page {
 
     // Space and Page Down scroll through a tall page before turning it.
     function scrollOrNext() {
-        if (flick.contentY + flick.height < flick.contentHeight - 1) {
+        if (panelMode) {
+            goNext()
+        } else if (flick.contentY + flick.height < flick.contentHeight - 1) {
             flick.contentY = Math.min(flick.contentY + flick.height * 0.9, flick.contentHeight - flick.height)
         } else {
             Comic.nextPage()
@@ -102,7 +180,9 @@ Kirigami.Page {
     }
 
     function scrollOrPrevious() {
-        if (flick.contentY > 1) {
+        if (panelMode) {
+            goPrevious()
+        } else if (flick.contentY > 1) {
             flick.contentY = Math.max(0, flick.contentY - flick.height * 0.9)
         } else {
             Comic.previousPage()
@@ -122,16 +202,16 @@ Kirigami.Page {
         },
         Kirigami.Action {
             icon.name: "go-previous"
-            text: Comic.rightToLeft ? i18nc("@action:intoolbar", "Next Page") : i18nc("@action:intoolbar", "Previous Page")
+            text: Comic.rightToLeft ? i18nc("@action:intoolbar", "Next") : i18nc("@action:intoolbar", "Previous")
             displayHint: Kirigami.DisplayHint.IconOnly
-            enabled: Comic.isOpen && (Comic.rightToLeft ? !Comic.atEnd : !Comic.atStart)
+            enabled: Comic.isOpen && (Comic.rightToLeft ? !Panels.atEnd : !Panels.atStart)
             onTriggered: page.goLeft()
         },
         Kirigami.Action {
             icon.name: "go-next"
-            text: Comic.rightToLeft ? i18nc("@action:intoolbar", "Previous Page") : i18nc("@action:intoolbar", "Next Page")
+            text: Comic.rightToLeft ? i18nc("@action:intoolbar", "Previous") : i18nc("@action:intoolbar", "Next")
             displayHint: Kirigami.DisplayHint.IconOnly
-            enabled: Comic.isOpen && (Comic.rightToLeft ? !Comic.atStart : !Comic.atEnd)
+            enabled: Comic.isOpen && (Comic.rightToLeft ? !Panels.atStart : !Panels.atEnd)
             onTriggered: page.goRight()
         },
         Kirigami.Action {
@@ -141,6 +221,8 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.IconOnly
             checkable: true
             checked: Comic.twoPageMode
+            // Panels are read a page at a time.
+            enabled: !page.panelMode
             onTriggered: Comic.twoPageMode = !Comic.twoPageMode
         },
         Kirigami.Action {
@@ -154,9 +236,39 @@ Kirigami.Page {
             onTriggered: Comic.rightToLeft = !Comic.rightToLeft
         },
         Kirigami.Action {
+            icon.name: "view-preview"
+            text: i18nc("@action:intoolbar", "Panels")
+            tooltip: i18nc("@info:tooltip", "Read one panel at a time (P)")
+            checkable: true
+            checked: Panels.enabled
+            enabled: Comic.isOpen
+            onTriggered: Panels.enabled = !Panels.enabled
+        },
+        Kirigami.Action {
+            icon.name: "zoom-fit-page"
+            text: i18nc("@action:intoolbar", "Whole Page")
+            tooltip: i18nc("@info:tooltip", "Show the whole page, then carry on from the same panel (Z)")
+            displayHint: Kirigami.DisplayHint.IconOnly
+            visible: page.panelMode
+            enabled: !page.editingPanels
+            checkable: true
+            checked: Panels.wholePage && !page.editingPanels
+            onTriggered: Panels.wholePage = !Panels.wholePage
+        },
+        Kirigami.Action {
+            icon.name: "document-edit"
+            text: i18nc("@action:intoolbar", "Edit Panels")
+            tooltip: i18nc("@info:tooltip", "Fix the panels on this page (E)")
+            displayHint: Kirigami.DisplayHint.IconOnly
+            visible: page.panelMode
+            checkable: true
+            checked: page.editingPanels
+            onTriggered: page.editingPanels = !page.editingPanels
+        },
+        Kirigami.Action {
             icon.name: "zoom-fit-best"
             text: i18nc("@action:intoolbar", "Fit")
-            enabled: Comic.isOpen
+            enabled: Comic.isOpen && !page.panelMode
 
             Kirigami.Action {
                 text: i18nc("@action:inmenu", "Fit Page")
@@ -187,14 +299,14 @@ Kirigami.Page {
             icon.name: "zoom-in"
             text: i18nc("@action:intoolbar", "Zoom In")
             displayHint: Kirigami.DisplayHint.IconOnly
-            enabled: Comic.isOpen && page.displayScale < page.maxZoom
+            enabled: Comic.isOpen && !page.panelMode && page.displayScale < page.maxZoom
             onTriggered: page.zoomBy(1.25)
         },
         Kirigami.Action {
             icon.name: "zoom-out"
             text: i18nc("@action:intoolbar", "Zoom Out")
             displayHint: Kirigami.DisplayHint.IconOnly
-            enabled: Comic.isOpen && page.displayScale > page.minZoom
+            enabled: Comic.isOpen && !page.panelMode && page.displayScale > page.minZoom
             onTriggered: page.zoomBy(0.8)
         },
         Kirigami.Action {
@@ -210,29 +322,40 @@ Kirigami.Page {
     // tucks that action into its overflow menu.
     // The reader's shortcuts only work while it's on screen.
     Shortcut { enabled: page.onScreen; sequence: StandardKey.Open; onActivated: page.openRequested() }
-    Shortcut { enabled: page.onScreen; sequence: "D"; onActivated: Comic.twoPageMode = !Comic.twoPageMode }
+    Shortcut { enabled: page.onScreen && !page.panelMode; sequence: "D"; onActivated: Comic.twoPageMode = !Comic.twoPageMode }
+    Shortcut { sequence: "P"; enabled: page.onScreen && Comic.isOpen; onActivated: Panels.enabled = !Panels.enabled }
+    Shortcut { sequence: "Z"; enabled: page.onScreen && page.panelMode && !page.editingPanels; onActivated: Panels.wholePage = !Panels.wholePage }
+    Shortcut { sequence: "E"; enabled: page.onScreen && page.panelMode; onActivated: page.editingPanels = !page.editingPanels }
+    // While editing panels.
+    Shortcut { sequences: [StandardKey.Delete, "Backspace"]; enabled: page.onScreen && page.editingPanels; onActivated: editorLoader.item.deleteSelected() }
+    Shortcut { sequence: "["; enabled: page.onScreen && page.editingPanels; onActivated: editorLoader.item.moveSelected(-1) }
+    Shortcut { sequence: "]"; enabled: page.onScreen && page.editingPanels; onActivated: editorLoader.item.moveSelected(1) }
+    Shortcut { sequence: StandardKey.Undo; enabled: page.onScreen && page.panelMode && Panels.canUndo; onActivated: Panels.undo() }
     Shortcut { sequence: "M"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.rightToLeft = !Comic.rightToLeft }
-    Shortcut { sequence: "Ctrl+0"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "page" }
-    Shortcut { sequence: "W"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "width" }
-    Shortcut { sequence: "H"; enabled: page.onScreen && Comic.isOpen; onActivated: page.fitMode = "height" }
-    Shortcut { sequence: "Ctrl+1"; enabled: page.onScreen && Comic.isOpen; onActivated: page.setZoom(1) }
-    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: page.onScreen && Comic.isOpen; onActivated: page.zoomBy(1.25) }
-    Shortcut { sequence: StandardKey.ZoomOut; enabled: page.onScreen && Comic.isOpen; onActivated: page.zoomBy(0.8) }
+    Shortcut { sequence: "Ctrl+0"; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.fitMode = "page" }
+    Shortcut { sequence: "W"; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.fitMode = "width" }
+    Shortcut { sequence: "H"; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.fitMode = "height" }
+    Shortcut { sequence: "Ctrl+1"; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.setZoom(1) }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+="]; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.zoomBy(1.25) }
+    Shortcut { sequence: StandardKey.ZoomOut; enabled: page.onScreen && Comic.isOpen && !page.panelMode; onActivated: page.zoomBy(0.8) }
 
     // Page-turning keys.
     Shortcut { sequence: "Right"; enabled: page.onScreen && Comic.isOpen; onActivated: page.goRight() }
     Shortcut { sequence: "Left"; enabled: page.onScreen && Comic.isOpen; onActivated: page.goLeft() }
     Shortcut { sequences: ["PgDown", "Space"]; enabled: page.onScreen && Comic.isOpen; onActivated: page.scrollOrNext() }
-    Shortcut { sequences: ["PgUp", "Shift+Space", "Backspace"]; enabled: page.onScreen && Comic.isOpen; onActivated: page.scrollOrPrevious() }
+    Shortcut { sequences: ["PgUp", "Shift+Space", "Backspace"]; enabled: page.onScreen && Comic.isOpen && !page.editingPanels; onActivated: page.scrollOrPrevious() }
     Shortcut { sequence: "Home"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.firstPage() }
     Shortcut { sequence: "End"; enabled: page.onScreen && Comic.isOpen; onActivated: Comic.lastPage() }
     Shortcut { enabled: page.onScreen; sequences: ["F", "F11", StandardKey.FullScreen]; onActivated: applicationWindow().toggleFullScreen() }
-    // Escape leaves full screen first, then goes back to the library.
+    // Escape stops editing panels, then leaves full screen, then goes back
+    // to the library.
     Shortcut {
         sequence: "Escape"
         enabled: page.onScreen
         onActivated: {
-            if (applicationWindow().visibility === Window.FullScreen) {
+            if (page.editingPanels) {
+                page.editingPanels = false
+            } else if (applicationWindow().visibility === Window.FullScreen) {
                 applicationWindow().toggleFullScreen()
             } else {
                 page.libraryRequested()
@@ -290,16 +413,18 @@ Kirigami.Page {
 
         // Computed rather than read from spreadRow, whose size only updates
         // on the next layout pass, so zooming can re-centre immediately.
-        contentWidth: Math.max(width, Math.floor(page.spreadWidth * page.displayScale))
-        contentHeight: Math.max(height, Math.floor(page.spreadHeight * page.displayScale))
+        // In panel mode the page is moved under a fixed view instead.
+        contentWidth: page.panelMode ? width : Math.max(width, Math.floor(page.spreadWidth * page.displayScale))
+        contentHeight: page.panelMode ? height : Math.max(height, Math.floor(page.spreadHeight * page.displayScale))
+        interactive: !page.panelMode
 
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
         QQC2.ScrollBar.horizontal: QQC2.ScrollBar {}
 
         Row {
             id: spreadRow
-            x: Math.max(0, (flick.width - page.spreadWidth * page.displayScale) / 2)
-            y: Math.max(0, (flick.height - page.spreadHeight * page.displayScale) / 2)
+            x: page.panelMode ? page.panelX : Math.max(0, (flick.width - page.spreadWidth * page.displayScale) / 2)
+            y: page.panelMode ? page.panelY : Math.max(0, (flick.height - page.spreadHeight * page.displayScale) / 2)
 
             Repeater {
                 model: page.screenPages
@@ -347,6 +472,37 @@ Kirigami.Page {
             }
         }
 
+        // Everything outside the current panel fades into the background.
+        Item {
+            id: panelShade
+            readonly property real panelLeft: spreadRow.x + page.panelRect.x * page.spreadWidth * page.displayScale
+            readonly property real panelTop: spreadRow.y + page.panelRect.y * page.spreadHeight * page.displayScale
+            readonly property real panelRight: panelLeft + page.panelRect.width * page.spreadWidth * page.displayScale
+            readonly property real panelBottom: panelTop + page.panelRect.height * page.spreadHeight * page.displayScale
+            readonly property color shade: Kirigami.Theme.alternateBackgroundColor
+
+            width: flick.width
+            height: flick.height
+            opacity: page.panelMode && !page.editingPanels && !Panels.wholePage && Panels.current >= 0 ? 0.9 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration } }
+
+            Rectangle { color: panelShade.shade; x: 0; y: 0; width: parent.width; height: Math.max(0, panelShade.panelTop) }
+            Rectangle { color: panelShade.shade; x: 0; y: panelShade.panelBottom; width: parent.width; height: Math.max(0, parent.height - panelShade.panelBottom) }
+            Rectangle { color: panelShade.shade; x: 0; y: panelShade.panelTop; width: Math.max(0, panelShade.panelLeft); height: panelShade.panelBottom - panelShade.panelTop }
+            Rectangle { color: panelShade.shade; x: panelShade.panelRight; y: panelShade.panelTop; width: Math.max(0, parent.width - panelShade.panelRight); height: panelShade.panelBottom - panelShade.panelTop }
+        }
+
+        Loader {
+            id: editorLoader
+            active: page.editingPanels
+            x: spreadRow.x
+            y: spreadRow.y
+            width: page.spreadWidth * page.displayScale
+            height: page.spreadHeight * page.displayScale
+            sourceComponent: PanelEditor {}
+        }
+
         // A new page always starts at its top.
         Connections {
             target: Comic
@@ -358,6 +514,7 @@ Kirigami.Page {
 
         // Clicking the left or right third of the window turns the page.
         TapHandler {
+            enabled: !page.editingPanels
             onTapped: (eventPoint) => {
                 const x = eventPoint.position.x - flick.contentX
                 if (x < flick.width / 3) {
@@ -369,6 +526,7 @@ Kirigami.Page {
         }
 
         WheelHandler {
+            enabled: !page.panelMode
             acceptedModifiers: Qt.ControlModifier
             onWheel: (event) => page.zoomBy(event.angleDelta.y > 0 ? 1.1 : 1 / 1.1)
         }
@@ -393,6 +551,62 @@ Kirigami.Page {
         }
     }
 
+    header: QQC2.ToolBar {
+        visible: page.editingPanels
+        contentItem: RowLayout {
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: i18nc("@info", "Drag on the page to add a panel. Drag a panel to move it, or its corners to resize it.")
+            }
+            QQC2.ToolButton {
+                icon.name: "edit-delete"
+                text: i18nc("@action:button", "Delete")
+                enabled: (editorLoader.item?.selected ?? -1) >= 0
+                onClicked: editorLoader.item.deleteSelected()
+                QQC2.ToolTip.text: i18nc("@info:tooltip", "Delete the selected panel (Delete)")
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.ToolButton {
+                icon.name: Comic.rightToLeft ? "go-next" : "go-previous"
+                text: i18nc("@action:button reading order", "Earlier")
+                enabled: (editorLoader.item?.selected ?? -1) > 0
+                onClicked: editorLoader.item.moveSelected(-1)
+                QQC2.ToolTip.text: i18nc("@info:tooltip", "Read the selected panel sooner ([)")
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.ToolButton {
+                icon.name: Comic.rightToLeft ? "go-previous" : "go-next"
+                text: i18nc("@action:button reading order", "Later")
+                enabled: editorLoader.item ? editorLoader.item.selected >= 0 && editorLoader.item.selected < Panels.count - 1 : false
+                onClicked: editorLoader.item.moveSelected(1)
+                QQC2.ToolTip.text: i18nc("@info:tooltip", "Read the selected panel later (])")
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.ToolButton {
+                icon.name: "edit-undo"
+                text: i18nc("@action:button", "Undo")
+                enabled: Panels.canUndo
+                onClicked: Panels.undo()
+            }
+            QQC2.ToolButton {
+                icon.name: "view-refresh"
+                text: i18nc("@action:button", "Detect Again")
+                enabled: Panels.edited
+                onClicked: Panels.resetPanels()
+                QQC2.ToolTip.text: i18nc("@info:tooltip", "Throw away your changes to this page and find its panels automatically")
+                QQC2.ToolTip.visible: hovered
+            }
+            QQC2.Button {
+                icon.name: "dialog-ok"
+                text: i18nc("@action:button", "Done")
+                onClicked: page.editingPanels = false
+            }
+        }
+    }
+
     footer: QQC2.ToolBar {
         visible: Comic.isOpen
         contentItem: RowLayout {
@@ -409,6 +623,15 @@ Kirigami.Page {
                 snapMode: QQC2.Slider.SnapAlways
                 value: Comic.currentPage
                 onMoved: Comic.currentPage = value
+            }
+
+            QQC2.Label {
+                visible: page.panelMode
+                color: Kirigami.Theme.disabledTextColor
+                text: Panels.detecting ? i18nc("@info:status", "Finding panels…")
+                    : Panels.count === 0 ? i18nc("@info:status", "Whole page")
+                    : Panels.current < 0 || Panels.wholePage ? i18ncp("@info:status", "%1 panel", "%1 panels", Panels.count)
+                    : i18nc("@info:status panel counter", "Panel %1 of %2", Panels.current + 1, Panels.count)
             }
 
             QQC2.Label {

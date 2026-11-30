@@ -3,7 +3,8 @@
 This is a hands-on checklist for testing Gutter before a pull request is
 merged. Part A covers step 1 of the roadmap (the basic CBZ/CBR reader) and Part C
 covers step 2 (PDF, EPUB, spreads, manga mode and progress). Part D covers
-step 3 (the library). Part B says how to extend the plan as later steps land.
+step 3 (the library) and Part E step 4 (frame-by-frame panel reading). Part B
+says how to extend the plan as later steps land.
 
 The automated tests (`ctest`) cover archive reading, page sorting and
 navigation logic. This plan covers what they can't: the window, the keyboard,
@@ -353,6 +354,75 @@ To start from an empty library, quit Gutter and delete
 | D6.4 | Quit Gutter, add a comic to the folder, start Gutter. | The new book appears after a moment. |
 | D6.5 | Add a folder on a USB stick, quit, unplug the stick, start Gutter. | That folder's books are still listed (they come back when the stick is plugged in and you press **F5**). |
 | D6.6 | Look at `~/.local/share/gutter/library.json` and `~/.cache/gutter/covers/`. | The library file lists your folders and books; the cache folder holds one small JPEG per cover. Delete the covers folder and restart: the covers are made again. |
+
+---
+
+## Part E: Step 4, frame-by-frame panel reading
+
+Rebuild the samples so you have `30-panels.cbz` and `31-panels-manga.cbz`.
+Every panel in them carries its number in the expected reading order, so a
+wrong order is easy to spot. Turn panel mode on with the toolbar **Panels**
+button or **P**.
+
+### E1. Reading panel by panel
+
+Open `30-panels.cbz`, press **Home**, then turn panel mode on.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| E1.1 | Look at the screen. | Panel 1 fills the window. The rest of the page is faded out. The footer says "Panel 1 of 6". |
+| E1.2 | Press **Right** five times. | Panels 2 to 6 in order. Each move glides and zooms smoothly to the next panel rather than jumping. |
+| E1.3 | Press **Right** again. | Page 2 opens on its tall panel 1, then panels 2 and 3 on the right. |
+| E1.4 | Press **Left** from panel 1 of page 2. | Back to panel 6 of page 1 (the last panel, not the first). |
+| E1.5 | Go on to page 3 (two panels with a speech balloon across the gap). | Two panels, not one: the balloon doesn't join them. |
+| E1.6 | Page 4 (black gaps between panels). | Four panels, in order. |
+| E1.7 | Page 5 (a single splash panel). | The whole page is shown and the footer says "Whole page". **Right** goes straight on to page 6. |
+| E1.8 | Page 6 (white panels on cream paper). | Five panels, in order. |
+| E1.9 | Page 7 (panels drawn over each other, with no gaps). | Four panels, in order. Each zoom shows the whole of its panel, including the parts hidden under the panels on top. |
+| E1.10 | On any panel, press **Z**. | The whole page, with nothing faded. Press **Z** or **Right** again: back to the same panel. |
+| E1.11 | Click the right third of the window, then the left third. | Next panel, then previous panel. **Space** and **Page Down** also go to the next panel. |
+| E1.12 | Make the window much smaller and much larger, and try full screen. | The panel always fits the window, with a small margin. |
+| E1.13 | Turn panel mode off (**P**). | The normal page view comes back, with two-page spreads if those were on. **Fit** and zoom work again. |
+| E1.14 | Quit and restart with panel mode on. | Panel mode is still on. |
+
+### E2. Manga
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| E2.1 | Open `31-panels-manga.cbz` with panel mode on. | Right to left is on. Panel 1 (the wide one) first. |
+| E2.2 | Press **Left** repeatedly. | Panels 1 to 6 in number order: within each row, right to left. Then page 2: the tall panel on the right first. |
+| E2.3 | Turn Right to Left off (**M**) on page 1. | The order switches to left to right within each row. |
+
+### E3. Fixing panels by hand
+
+Open `30-panels.cbz` at page 6 with panel mode on.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| E3.1 | Press **E** (or the **Edit Panels** button). | The whole page with every panel outlined and numbered, and an editing bar above it. |
+| E3.2 | Click panel 2, press **Delete**. | It disappears and the others are renumbered 1 to 4. |
+| E3.3 | Press **Ctrl+Z**. | Panel 2 is back. |
+| E3.4 | Drag panel 3 a little to the right, then drag one of its corners. | It moves, then resizes, following the mouse. |
+| E3.5 | Select panel 4 and press **[** (or **Earlier**). | It becomes panel 3, and the old 3 becomes 4. |
+| E3.6 | Delete every panel, then drag out a new rectangle on the page. | A new panel 1 appears where you dragged. Tiny drags (a click) don't add anything. |
+| E3.7 | Press **Esc** (or **Done**), then step through the page. | Your panels, in your order. |
+| E3.8 | Quit, restart and go back to page 6. | Your panels are still there. |
+| E3.9 | Press **E**, then **Detect Again**. | The detected panels come back. **Ctrl+Z** brings your version back again. |
+| E3.10 | While editing, press **Left**. | The previous page, still in editing mode. |
+
+### E4. Your own comics
+
+Panel detection is what most needs real-world testing. Try a range of your
+own books: classic superhero grids, European albums, newspaper strips,
+manga, borderless art, pages with panels that overlap, and scanned pages.
+
+| # | Do this | Expect |
+| --- | --- | --- |
+| E4.1 | Read 10 pages of each book in panel mode. | Write down pages where panels are missed, merged, split wrongly or read in the wrong order. Save those pages as images with `tests/manual/extract-page.sh book.cbz 12` and send them with the bug report. `build/bin/paneldebug page.jpg` draws what the detector finds on a page. |
+| E4.2 | Open a 200-page book and go straight to the middle in panel mode. | The page appears at once, shown whole for a moment ("Finding panels…"), then zooms to the first panel. Turning on through the book doesn't stutter: the next pages are analysed in advance. |
+| E4.3 | Close the book and open it again. | Panels on pages you've seen appear immediately. |
+| E4.4 | Look in `~/.cache/gutter/panels/` and `~/.local/share/gutter/panels/`. | One file per book you've read in panel mode, and one per book you've corrected. Deleting the cache folder just means panels are found again. |
+| E4.5 | Open a PDF in panel mode and zoom into a small panel. | Text stays sharp once the zoom settles. |
 
 ---
 
